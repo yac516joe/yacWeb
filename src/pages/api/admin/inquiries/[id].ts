@@ -11,21 +11,23 @@ async function load(db: D1Database, idParam: string | undefined) {
 }
 
 export const PATCH: APIRoute = async ({ params, request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const db = getDb(locals);
   const { id, row } = await load(db, params.id);
   if (!row) return Response.json({ error: '詢價不存在' }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { handled?: unknown };
   const handled = body.handled ? 1 : 0;
   await db.prepare('UPDATE inquiries SET is_handled = ? WHERE id = ?').bind(handled, id).run();
-  await audit(db, locals.admin!.username, 'UPDATE', 'inquiries', id, { is_handled: handled }, clientIp(request));
+  await audit(db, locals.admin.username, 'UPDATE', 'inquiries', id, { is_handled: handled }, clientIp(request));
   return Response.json({ id, handled });
 };
 
 export const DELETE: APIRoute = async ({ params, request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const db = getDb(locals);
   const { id, row } = await load(db, params.id);
   if (!row) return Response.json({ error: '詢價不存在' }, { status: 404 });
   await db.prepare('DELETE FROM inquiries WHERE id = ?').bind(id).run();
-  await audit(db, locals.admin!.username, 'DELETE', 'inquiries', id, { name: row.name, email: row.email }, clientIp(request));
+  await audit(db, locals.admin.username, 'DELETE', 'inquiries', id, { name: row.name, email: row.email }, clientIp(request));
   return Response.json({ id });
 };

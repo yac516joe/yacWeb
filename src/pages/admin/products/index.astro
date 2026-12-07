@@ -2,11 +2,12 @@
 import Admin from '../../../layouts/Admin.astro';
 import { getDb } from '../../../lib/db';
 import { listProducts, pageOptions } from '../../../lib/admin-products';
+import { cleanQuery } from '../../../lib/sanitize';
 
 export const prerender = false;
 
 const db = getDb(Astro.locals);
-const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const q = cleanQuery(Astro.url.searchParams.get('q'), 80);
 const pageId = Number(Astro.url.searchParams.get('page_id')) || 0;
 const want = Number(Astro.url.searchParams.get('page') ?? 1) || 1;
 const [{ rows, total, page, pages }, pagesOpt] = await Promise.all([listProducts(db, { q, pageId: pageId || undefined, page: want }), pageOptions(db)]);

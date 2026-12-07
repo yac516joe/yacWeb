@@ -5,6 +5,7 @@ import { clientIp } from '../../../../lib/admin-crud';
 export const prerender = false;
 
 export const DELETE: APIRoute = async ({ params, request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const db = getDb(locals);
   const id = Number(params.id);
   const row = Number.isInteger(id) ? await first<{ storage_key: string; file_name: string }>(db, 'SELECT storage_key, file_name FROM media_assets WHERE id = ?', id) : null;
@@ -12,6 +13,6 @@ export const DELETE: APIRoute = async ({ params, request, locals }) => {
   await getEnv(locals).MEDIA_BUCKET?.delete(row.storage_key);
   await db.prepare('DELETE FROM media_blobs WHERE storage_key = ?').bind(row.storage_key).run();
   await db.prepare('DELETE FROM media_assets WHERE id = ?').bind(id).run();
-  await audit(db, locals.admin!.username, 'DELETE', 'media_assets', id, row, clientIp(request));
+  await audit(db, locals.admin.username, 'DELETE', 'media_assets', id, row, clientIp(request));
   return Response.json({ id });
 };

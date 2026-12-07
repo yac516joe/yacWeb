@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { createSessionToken, hashPassword, readCookie, verifyPassword, verifySessionToken } from '../src/lib/auth';
+import {
+  clearLoginFailures,
+  createSessionToken,
+  hashPassword,
+  isLoginBlocked,
+  normalizePath,
+  readCookie,
+  recordLoginFailure,
+  sameOrigin,
+  sessionSecret,
+  verifyPassword,
+  verifySessionToken,
+} from '../src/lib/auth';
 import { legacyKey, isLegacyHtmlPath, legacyImageRedirect } from '../src/lib/redirects';
-import { sanitizeHtml } from '../src/lib/sanitize';
+import { cleanQuery, isSafeMediaUrl, safeJson, sanitizeHtml } from '../src/lib/sanitize';
 import { parseInquiry } from '../src/lib/inquiry';
 import { normalizeRef } from '../src/lib/columns';
 import { searchTokens, type ProductDetail } from '../src/lib/queries';
 import { parseValues, RESOURCES, validateColumns } from '../src/lib/admin-resources';
 import { csvToProducts, parseCsv, parseProductInput } from '../src/lib/admin-products';
-import { expandProduct, productsToCsv } from '../src/lib/table';
+import { clientIp, normalizeIp } from '../src/lib/admin-crud';
+import { expandProduct, productsToCsv, sanitizeCsvCell } from '../src/lib/table';
 import type { ColumnDef } from '../src/lib/columns';
 
 describe('auth', () => {
@@ -34,6 +47,40 @@ describe('auth', () => {
     expect(readCookie('a=1; yac_admin=tok; b=2', 'yac_admin')).toBe('tok');
     expect(readCookie(null, 'a')).toBeUndefined();
   });
+
+  it('invalidates session tokens when ADMIN_PASSWORD_HASH changes', async () => {
+    const baseSecret = 's'.repeat(40);
+    const s1 = sessionSecret({ SESSION_SECRET: baseSecret, ADMIN_PASSWORD_HASH: 'hash_v1' })!;
+    const s2 = sessionSecret({ SESSION_SECRET: baseSecret, ADMIN_PASSWORD_HASH: 'hash_v2' })!;
+    const tok = await createSessionToken('admin', s1, 60, 1_000_000);
+    expect(await verifySessionToken(tok, s1, 1_000_000)).toBe('admin');
+    expect(await verifySessionToken(tok, s2, 1_000_000)).toBeNull();
+  });
+
+  it('enforces login rate limit in memory even if D1 fails', async () => {
+    const brokenDb = {
+      prepare: () => ({
+        bind: () => ({
+          first: async () => {
+            throw new Error('D1 quota exceeded');
+          },
+          run: async () => {
+            throw new Error('D1 quota exceeded');
+          },
+        }),
+      }),
+      batch: async () => {
+        throw new Error('D1 quota exceeded');
+      },
+    } as unknown as D1Database;
+    const ip = '203.0.113.99';
+    for (let i = 0; i < 5; i++) {
+      await recordLoginFailure(brokenDb, ip, 10_000_000).catch(() => {});
+    }
+    expect(await isLoginBlocked(brokenDb, ip, 10_000_000)).toBe(true);
+    await clearLoginFailures(brokenDb, ip).catch(() => {});
+    expect(await isLoginBlocked(brokenDb, ip, 10_000_000)).toBe(false);
+  });
 });
 
 describe('legacy redirects', () => {
@@ -53,16 +100,86 @@ describe('legacy redirects', () => {
   });
 });
 
-describe('sanitizeHtml', () => {
+describe('sanitizeHtml & security helpers', () => {
   it('keeps basic markup and strips dangerous content', () => {
     expect(sanitizeHtml('<p>Hi <strong>there</strong></p>')).toBe('<p>Hi <strong>there</strong></p>');
     expect(sanitizeHtml('<script>alert(1)</script><p>x</p>')).toBe('<p>x</p>');
     expect(sanitizeHtml('<a href="javascript:alert(1)" onclick="x()">a</a>')).toBe('<a>a</a>');
+    expect(sanitizeHtml('<a href="&#106;avascript:alert(1)">a</a>')).toBe('<a>a</a>');
+    expect(sanitizeHtml('<a href="&#x6a;avascript:alert(1)">a</a>')).toBe('<a>a</a>');
     expect(sanitizeHtml('<a href="https://e.com/?a=1&b=2">a</a>')).toContain('href="https://e.com/?a=1&amp;b=2"');
     expect(sanitizeHtml('<img src="/x.jpg" onerror="x()">')).toBe('<img src="/x.jpg">');
     expect(sanitizeHtml('<img src="data:text/html,x">')).toBe('<img>');
     expect(sanitizeHtml('1 < 2 & 3')).toBe('1 &lt; 2 &amp; 3');
     expect(sanitizeHtml('<p>open')).toBe('<p>open</p>');
+  });
+
+  it('escapes script breakout sequences in safeJson and cleans search queries', () => {
+    const json = safeJson({ x: '</SCRIPT><script>alert(1)</script>' });
+    expect(json).not.toContain('</');
+    expect(JSON.parse(json)).toEqual({ x: '</SCRIPT><script>alert(1)</script>' });
+    expect(cleanQuery('https://a.b/?x=&" autofocus onfocus="alert(1)')).not.toContain('"');
+    expect(cleanQuery('<b>AA-02</b>')).toBe('bAA-02/b');
+  });
+
+  it('validates media URLs', () => {
+    expect(isSafeMediaUrl('/images/cvj/new/AA-02.jpg')).toBe(true);
+    expect(isSafeMediaUrl('https://cdn.example.com/a.jpg')).toBe(true);
+    expect(isSafeMediaUrl('//evil.com/a.jpg')).toBe(false);
+    expect(isSafeMediaUrl('https://evil.com/a.jpg" onerror="alert(1)')).toBe(false);
+    expect(isSafeMediaUrl('javascript:alert(1)')).toBe(false);
+  });
+
+  it('normalizes middleware paths and checks sameOrigin strictly', () => {
+    expect(normalizePath('/%61dmin/inquiries')).toBe('/admin/inquiries');
+    expect(normalizePath('//admin///products')).toBe('/admin/products');
+    expect(normalizePath('/%2561dmin')).toBeNull();
+    expect(normalizePath('/admin\\x')).toBeNull();
+
+    expect(sameOrigin(new Request('https://www.yac.com.tw/api/inquiry', { method: 'POST' }))).toBe(false);
+    expect(
+      sameOrigin(
+        new Request('https://www.yac.com.tw/api/inquiry', {
+          method: 'POST',
+          headers: { origin: 'https://www.yac.com.tw' },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      sameOrigin(
+        new Request('https://www.yac.com.tw/api/inquiry', {
+          method: 'POST',
+          headers: { origin: 'https://evil.example' },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      sameOrigin(
+        new Request('https://www.yac.com.tw/api/inquiry', {
+          method: 'POST',
+          headers: { origin: 'https://www.yac.com.tw', 'sec-fetch-site': 'cross-site' },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('normalizes IPv6 to /64 and prevents X-Forwarded-For spoofing on production hosts', () => {
+    expect(normalizeIp('2001:db8:1234:5678:aaaa:bbbb:cccc:dddd')).toBe('2001:0db8:1234:5678::/64');
+    expect(normalizeIp('2001:db8:1234:5678::1')).toBe('2001:0db8:1234:5678::/64');
+    expect(
+      clientIp(
+        new Request('https://www.yac.com.tw/api/inquiry', {
+          headers: { 'x-forwarded-for': '1.2.3.4' },
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      clientIp(
+        new Request('https://www.yac.com.tw/api/inquiry', {
+          headers: { 'cf-connecting-ip': '198.51.100.7', 'x-forwarded-for': '1.2.3.4' },
+        }),
+      ),
+    ).toBe('198.51.100.7');
   });
 });
 
@@ -174,10 +291,23 @@ describe('catalog table + CSV', () => {
     expect(csvToProducts([['a', 'b'], ['1', '2']], columns, 1).error).toMatch(/欄位數不符/);
   });
 
+  it('neutralizes CSV formula injection and preserves round-trip import', () => {
+    expect(sanitizeCsvCell('=CMD|"/C calc"!A0')).toBe('\'=CMD|"/C calc"!A0');
+    expect(sanitizeCsvCell('+SUM(1,2)')).toBe("'+SUM(1,2)");
+    expect(sanitizeCsvCell('90-95')).toBe('90-95');
+    const p = product();
+    p.apps[0].car_model = '=HYPERLINK("https://evil.example")';
+    const csv = productsToCsv([p], columns, columns.map((c) => c.label));
+    expect(csv).toContain("'=HYPERLINK");
+    const parsed = csvToProducts(parseCsv(csv), columns, 1);
+    expect(parsed.products[0].apps[0].car_model).toBe('=HYPERLINK("https://evil.example")');
+  });
+
   it('validates product input', () => {
     expect(parseProductInput({ page_id: 1, yac_no: '' })).toHaveProperty('error');
     expect(parseProductInput({ page_id: 0, yac_no: 'A' })).toHaveProperty('error');
     expect(parseProductInput({ page_id: 1, yac_no: 'A', specs: { 'bad key': '1' } })).toHaveProperty('error');
+    expect(parseProductInput({ page_id: 1, yac_no: 'A', primary_image_url: 'https://a.b/?x=1&y=" onerror="alert(1)' })).toHaveProperty('error');
     const ok = parseProductInput({ page_id: 1, yac_no: 'A', apps: [{ car_model: 'X' }, {}], refs: [{ ref_type: 'oem', ref_no: '1' }, { ref_type: 'oem', ref_no: '' }] });
     expect('value' in ok && ok.value.apps).toHaveLength(1);
     expect('value' in ok && ok.value.refs).toEqual([{ ref_type: 'OEM', ref_no: '1' }]);

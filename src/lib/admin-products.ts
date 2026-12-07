@@ -1,6 +1,7 @@
 import { all, first, audit, chunk } from './db';
 import { APP_FIELDS, REF_LABELS, normalizeRef, type ColumnDef } from './columns';
 import { parseColumns, getPageProducts, type ProductDetail } from './queries';
+import { isSafeMediaUrl } from './sanitize';
 import type { Opt } from './admin-resources';
 import type { MutResult } from './admin-crud';
 
@@ -67,6 +68,9 @@ export function parseProductInput(body: Record<string, any>): { value: ProductIn
     }
   }
 
+  const primary_image_url = n(body.primary_image_url);
+  if (primary_image_url && !isSafeMediaUrl(primary_image_url)) return { error: '產品圖片網址格式不合法' };
+
   return {
     value: {
       page_id,
@@ -74,7 +78,7 @@ export function parseProductInput(body: Record<string, any>): { value: ProductIn
       yac_no_left: n(body.yac_no_left),
       car_series: n(body.car_series),
       notes: n(body.notes),
-      primary_image_url: n(body.primary_image_url),
+      primary_image_url,
       is_published: body.is_published === true || body.is_published === 1 || body.is_published === '1' ? 1 : 0,
       sort_order: sort,
       specs,
@@ -266,10 +270,11 @@ export function csvToProducts(rows: string[][], columns: ColumnDef[], pageId: nu
   const products: ProductInput[] = [];
   let curKey = '';
   let cur: ProductInput | null = null;
+  const unescapeCell = (v: string) => v.trim().replace(/^'(?=[=+\t\r@-])/, '');
   for (const row of rows.slice(1)) {
     const get = (src: string) => {
       const i = columns.findIndex((c) => c.source === src);
-      return i >= 0 ? (row[i] ?? '').trim() : '';
+      return i >= 0 ? unescapeCell(row[i] ?? '') : '';
     };
     const yac = get('yac');
     if (!yac) continue;
@@ -284,18 +289,20 @@ export function csvToProducts(rows: string[][], columns: ColumnDef[], pageId: nu
     const refs: ProductInput['refs'] = [];
     for (const c of columns) {
       const i = columns.indexOf(c);
-      const val = (row[i] ?? '').trim();
+      const val = unescapeCell(row[i] ?? '');
       if (!val) continue;
       if (c.source.startsWith('spec.')) specs[c.source.slice(5)] = val;
       else if (c.source.startsWith('ref.')) for (const part of val.split(/\s*\/\s*/)) if (part) refs.push({ ref_type: c.source.slice(4), ref_no: part });
     }
+    const photo = get('photo');
+    if (photo && !isSafeMediaUrl(photo)) return { products: [], error: `產品 ${yac} 的圖片網址格式不合法` };
     cur = {
       page_id: pageId,
       yac_no: yac,
       yac_no_left: get('yac_left') || null,
       car_series: null,
       notes: get('remark') || null,
-      primary_image_url: get('photo') || null,
+      primary_image_url: photo || null,
       is_published: 1,
       sort_order: products.length,
       specs,

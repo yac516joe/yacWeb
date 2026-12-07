@@ -9,6 +9,7 @@ export const prerender = false;
 
 /** 匯出整頁（含未公開產品）CSV。 */
 export const GET: APIRoute = async ({ url, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const pageId = Number(url.searchParams.get('page'));
   const data = Number.isInteger(pageId) ? await exportRows(getDb(locals), pageId) : null;
   if (!data) return Response.json({ error: '型錄頁不存在' }, { status: 404 });
@@ -23,6 +24,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
 
 /** 匯入 CSV（dryRun=1 僅預覽筆數）。 */
 export const POST: APIRoute = async ({ request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   let body: { page_id?: number; csv?: string; dryRun?: boolean };
   try {
     body = await request.json();

@@ -6,12 +6,14 @@ import { clientIp, createRow, listRows } from '../../../../lib/admin-crud';
 export const prerender = false;
 
 export const GET: APIRoute = async ({ params, url, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const def = RESOURCES[params.resource ?? ''];
   if (!def) return Response.json({ error: '找不到資源' }, { status: 404 });
   return Response.json(await listRows(getDb(locals), def, { q: url.searchParams.get('q') ?? '', page: Number(url.searchParams.get('page') ?? 1) }));
 };
 
 export const POST: APIRoute = async ({ params, request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const def = RESOURCES[params.resource ?? ''];
   if (!def || !def.canCreate) return Response.json({ error: '找不到資源' }, { status: 404 });
   let body: Record<string, unknown>;

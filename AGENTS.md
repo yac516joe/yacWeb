@@ -74,8 +74,8 @@ npm run deploy
 ### 架構摘要（Phase 2–4 實作結果）
 
 - `src/pages/`：前台（`index`、`catalog/[category]/[slug]`、`search`、`news/*`、`about`、`contact`、`inquiry`）、後台（`admin/**`）、API（`api/search`、`api/csv`、`api/admin/**`）、R2 圖片出口（`media/[...key]`）。
-- `src/middleware.ts`：舊 `.html` 網址 301（查 D1 `legacy_redirects`）、`/api/*` 非 GET 的 Origin（CSRF）檢查、`/admin/*` 與 `/api/admin/*` 驗證守衛（後台回應一律 `no-store` + `noindex`）。
-- `src/lib/`：`db`（D1 輔助）、`queries`（讀取層）、`columns` / `table`（型錄表格欄位邏輯）、`auth`（PBKDF2 密碼、HMAC Session、Cloudflare Access JWT、登入限流）、`admin-*`（後台資源註冊、CRUD、產品 / CSV 匯入）。
+- `src/middleware.ts`：路徑 URL 解碼與正規化、舊 `.html` 網址 301（查 D1 `legacy_redirects`）、`/api/*` 非 GET 的嚴格 `Origin` / `Referer` / `Sec-Fetch-Site`（CSRF）檢查、`/admin/*` 與 `/api/admin/*` 驗證守衛（加各後台 API 入口二次驗證 `locals.admin`），並對全站回應加上 `Content-Security-Policy`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy`（後台另加 `no-store` + `noindex`）。
+- `src/lib/`：`db`（D1 輔助）、`queries`（讀取層）、`columns` / `table`（型錄表格欄位邏輯、CSV 公式注入防護）、`auth`（PBKDF2 密碼、綁定 `ADMIN_PASSWORD_HASH` 的 HMAC Session、Cloudflare Access JWT、D1＋記憶體雙層登入限流）、`admin-*`（後台資源註冊、CRUD、IPv6 `/64` 歸納、產品 / CSV 匯入）、`sanitize`（HTML 白名單、圖片網址驗證、搜尋參數清理、`<script>` JSON 安全序列化）。
 - **核心抽象 `catalog_pages`**：一列＝舊站一張規格表；`columns_json` 定義欄位順序，每欄的 `source` 為 `yac | yac_left | photo | remark | app.<欄> | ref.<類型> | spec.<鍵>`。產品規格存於 `products.specs_json`（鍵為小寫），車款與 OEM / 對照號另存子表。新增型錄頁＝新增一列＋定義欄位，無需改程式。
 - `src/islands/`：Preact islands（`Inquiry`；`admin/*` 的表單、產品編輯器、圖片庫、CSV 匯入）。
 - 樣式：`src/styles/global.css`（前台）、`admin.css`（後台）；設計定案見 `docs/PLAN.md` §3.0（淺色工業藍、零圓角）。
@@ -120,7 +120,8 @@ npm run deploy
   - 匯入結果：547 個 HTML、99 車廠、395 型錄頁、8,679 產品、7,759 適用車款、10,974 對照號、547 筆 301 轉址，0 警告（`docs/MIGRATION_REPORT.md`）。
 - [x] **Phase 3：前台**（首頁、11 大產品線型錄、規格表、搜尋、最新產品、公司簡介、聯絡、詢價單、404、舊網址 301）
 - [x] **Phase 4：後台 CMS**（帳密 Session / Cloudflare Access、產品與規格 CRUD、型錄頁 / 產品線 / 車廠 / 消息 / 站內頁面管理、R2 圖片庫、CSV 匯入匯出、操作紀錄）
-- [x] 型別檢查（`astro check`）0 錯誤；單元測試（`npm test`）通過；`npm run build` 成功。
+- [x] **資安強化與介面優化**（修補 Astro SSR 屬性與 `<script>` 轉義、Middleware URL 解碼與嚴格 CSRF、全站 CSP / 資安標頭、Session 綁定密碼雜湊、登入記憶體備援限流、IPv6 `/64` 歸納、CSV 公式注入防護、GitHub Actions 最小權限與防注入，並放大前後台英文字級）
+- [x] 型別檢查（`astro check`）0 錯誤；單元測試（`npm test`，25 項）通過；`npm run build` 成功。
 
 ### 待辦事項 (Backlog / Next Steps)
 - [ ] **Phase 5：Staging 驗證與正式切換**（步驟見 `docs/DEPLOY.md`；工作流程範本在 `docs/workflows/{ci,deploy}.yml`，因推送權杖無 `workflow` 權限，需有權限者複製到 `.github/workflows/`）

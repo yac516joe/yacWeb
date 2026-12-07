@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getDb, getEnv, audit } from '../../../lib/db';
-import { authMode, clearLoginFailures, createSessionToken, isLoginBlocked, recordLoginFailure, sessionCookie, timingSafeEqual, verifyPassword } from '../../../lib/auth';
+import { authMode, clearLoginFailures, createSessionToken, isLoginBlocked, recordLoginFailure, sessionCookie, sessionSecret, timingSafeEqual, verifyPassword } from '../../../lib/auth';
 import { clientIp } from '../../../lib/admin-crud';
 
 export const prerender = false;
@@ -49,7 +49,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
 
   await bestEffort(() => clearLoginFailures(db, ip));
   await bestEffort(() => audit(db, username, 'LOGIN', 'admin', null, null, ip));
-  const token = await createSessionToken(username, env.SESSION_SECRET);
+  const token = await createSessionToken(username, sessionSecret(env)!);
   return new Response(null, {
     status: 303,
     headers: { Location: next, 'Set-Cookie': sessionCookie(token, url.protocol === 'https:') },

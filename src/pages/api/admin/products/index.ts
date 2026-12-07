@@ -6,6 +6,7 @@ import { createProduct, parseProductInput } from '../../../../lib/admin-products
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   let body: Record<string, any>;
   try {
     body = await request.json();

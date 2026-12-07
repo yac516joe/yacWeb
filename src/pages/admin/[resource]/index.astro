@@ -3,13 +3,14 @@ import Admin from '../../../layouts/Admin.astro';
 import { RESOURCES } from '../../../lib/admin-resources';
 import { getDb } from '../../../lib/db';
 import { listRows } from '../../../lib/admin-crud';
+import { cleanQuery } from '../../../lib/sanitize';
 
 export const prerender = false;
 
 const def = RESOURCES[Astro.params.resource ?? ''];
 if (!def) return new Response('Not found', { status: 404 });
 
-const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const q = cleanQuery(Astro.url.searchParams.get('q'), 80);
 const want = Number(Astro.url.searchParams.get('page') ?? 1) || 1;
 const { rows, total, page, pages } = await listRows(getDb(Astro.locals), def, { q, page: want });
 const qs = (p: number) => `?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}`;

@@ -4,6 +4,7 @@ import { getDb } from '../../../lib/db';
 import { getCategory, getCategoryPages, getPage, getPageProducts, parseColumns } from '../../../lib/queries';
 import { headerZh, legendZh, REF_LABELS } from '../../../lib/columns';
 import { expandProduct } from '../../../lib/table';
+import { safeJson } from '../../../lib/sanitize';
 
 const db = getDb(Astro.locals);
 const category = await getCategory(db, Astro.params.category!);
@@ -128,8 +129,11 @@ const title = `${page.title} ${category.name_zh}`;
     </aside>
   </div>
 
-  <script is:inline define:vars={{ DATA: inspectorData }}>
+  <script is:inline id="insp-data" type="application/json" set:html={safeJson(inspectorData)}></script>
+  <script is:inline>
     (function () {
+      var DATA = [];
+      try { DATA = JSON.parse(document.getElementById('insp-data')?.textContent || '[]'); } catch (e) {}
       var byId = {};
       DATA.forEach(function (d) { byId[d.id] = d; });
       var $ = function (s) { return document.querySelector(s); };

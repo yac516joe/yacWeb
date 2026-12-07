@@ -88,6 +88,12 @@ export function sessionCookie(token: string, secure: boolean, maxAge = SESSION_T
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
+/** 將 SESSION_SECRET 與 ADMIN_PASSWORD_HASH 綁定，修改管理員密碼後既有 Session Token 立即失效。 */
+export function sessionSecret(env: Pick<Env, 'SESSION_SECRET' | 'ADMIN_PASSWORD_HASH'>): string | undefined {
+  if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) return undefined;
+  return env.ADMIN_PASSWORD_HASH ? `${env.SESSION_SECRET}:${env.ADMIN_PASSWORD_HASH}` : env.SESSION_SECRET;
+}
+
 export function readCookie(header: string | null, name: string): string | undefined {
   if (!header) return undefined;
   for (const part of header.split(';')) {
@@ -97,18 +103,39 @@ export function readCookie(header: string | null, name: string): string | undefi
   return undefined;
 }
 
-// ---- 登入頻率限制（D1 login_attempts） ----
+// ---- 登入頻率限制（D1 login_attempts + 記憶體備援，避免 D1 寫入滿額時失去保護） ----
 const WINDOW_SECONDS = 15 * 60;
 const MAX_FAILURES = 5;
+const memAttempts = new Map<string, number[]>();
+
+function memRecent(ip: string, sinceSec: number): number[] {
+  const list = (memAttempts.get(ip) ?? []).filter((t) => t > sinceSec);
+  if (list.length) memAttempts.set(ip, list);
+  else memAttempts.delete(ip);
+  return list;
+}
 
 export async function isLoginBlocked(db: D1Database, ip: string, now = Date.now()): Promise<boolean> {
   const since = Math.floor(now / 1000) - WINDOW_SECONDS;
-  const row = await db.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE ip_address = ? AND attempted_at > ?').bind(ip, since).first<{ n: number }>();
-  return (row?.n ?? 0) >= MAX_FAILURES;
+  if (memRecent(ip, since).length >= MAX_FAILURES) return true;
+  try {
+    const row = await db.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE ip_address = ? AND attempted_at > ?').bind(ip, since).first<{ n: number }>();
+    return (row?.n ?? 0) >= MAX_FAILURES;
+  } catch {
+    return false;
+  }
 }
 
 export async function recordLoginFailure(db: D1Database, ip: string, now = Date.now()) {
   const ts = Math.floor(now / 1000);
+  const since = ts - WINDOW_SECONDS;
+  const list = memRecent(ip, since);
+  list.push(ts);
+  if (!memAttempts.has(ip) && memAttempts.size >= 1000) {
+    const oldest = memAttempts.keys().next().value;
+    if (oldest !== undefined) memAttempts.delete(oldest);
+  }
+  memAttempts.set(ip, list);
   await db.batch([
     db.prepare('INSERT INTO login_attempts (ip_address, attempted_at) VALUES (?, ?)').bind(ip, ts),
     db.prepare('DELETE FROM login_attempts WHERE attempted_at < ?').bind(ts - WINDOW_SECONDS * 4),
@@ -116,6 +143,7 @@ export async function recordLoginFailure(db: D1Database, ip: string, now = Date.
 }
 
 export async function clearLoginFailures(db: D1Database, ip: string) {
+  memAttempts.delete(ip);
   await db.prepare('DELETE FROM login_attempts WHERE ip_address = ?').bind(ip).run();
 }
 
@@ -167,10 +195,51 @@ export function authMode(env: Pick<Env, 'ADMIN_AUTH_MODE'>): AuthMode {
   return m === 'cf_access' || m === 'both' ? m : 'session';
 }
 
+/** 解碼並正規化路徑；拒絕含空字元、反斜線或多重百分比編碼的異常路徑。 */
+export function normalizePath(rawPathname: string): string | null {
+  try {
+    const decoded = decodeURIComponent(rawPathname);
+    if (decoded.includes('\0') || decoded.includes('\\')) return null;
+    if (decoded !== rawPathname && /%[0-9a-fA-F]{2}/.test(decoded)) return null;
+    return decoded.replace(/\/+/g, '/') || '/';
+  } catch {
+    return null;
+  }
+}
+
+/** 嚴格檢查非 GET/HEAD API 請求是否來自同源（檢查 Sec-Fetch-Site 與 Origin / Referer）。 */
+export function sameOrigin(request: Request): boolean {
+  const secFetch = request.headers.get('sec-fetch-site');
+  if (secFetch && secFetch !== 'same-origin' && secFetch !== 'none') return false;
+  let targetHost: string;
+  try {
+    targetHost = new URL(request.url).host;
+  } catch {
+    return false;
+  }
+  const origin = request.headers.get('origin');
+  if (origin) {
+    try {
+      return new URL(origin).host === targetHost;
+    } catch {
+      return false;
+    }
+  }
+  const referer = request.headers.get('referer');
+  if (referer) {
+    try {
+      return new URL(referer).host === targetHost;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export async function resolveAdmin(request: Request, env: Env): Promise<{ username: string; via: 'session' | 'cf_access' } | null> {
   const mode = authMode(env);
   if (mode === 'session' || mode === 'both') {
-    const user = await verifySessionToken(readCookie(request.headers.get('cookie'), SESSION_COOKIE), env.SESSION_SECRET);
+    const user = await verifySessionToken(readCookie(request.headers.get('cookie'), SESSION_COOKIE), sessionSecret(env));
     if (user) return { username: user, via: 'session' };
   }
   if (mode === 'cf_access' || mode === 'both') {

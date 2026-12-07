@@ -14,7 +14,7 @@ if (pages.length === 1) return Astro.redirect(`/catalog/${category.slug}/${pages
   <div class="cat-head"><div><h1>{category.name_zh}</h1><p>{category.name_en.toUpperCase()} · {pages.length} 個系列 · {category.product_count} 型號</p></div></div>
   {category.summary && <p class="prose" style="padding-bottom:12px">{category.summary}</p>}
   <div class="cat-tiles">
-    {pages.map((p) => <a href={`/catalog/${category.slug}/${p.slug}`}><span style="font-family:var(--sans);color:var(--ink);font-size:14px">{p.title}</span><span>{p.product_count}</span></a>)}
+    {pages.map((p) => <a href={`/catalog/${category.slug}/${p.slug}`}><span style="font-family:var(--sans);color:var(--ink);font-size:15px;font-weight:500">{p.title}</span><span>{p.product_count}</span></a>)}
     {pages.length === 0 && <p class="empty">此產品線尚無資料</p>}
   </div>
 </Base>

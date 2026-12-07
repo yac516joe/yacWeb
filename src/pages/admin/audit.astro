@@ -1,12 +1,13 @@
 ---
 import Admin from '../../layouts/Admin.astro';
 import { all, first, getDb } from '../../lib/db';
+import { cleanQuery } from '../../lib/sanitize';
 
 export const prerender = false;
 
 const PAGE = 50;
 const db = getDb(Astro.locals);
-const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const q = cleanQuery(Astro.url.searchParams.get('q'), 80);
 const action = Astro.url.searchParams.get('action') ?? '';
 const want = Math.max(1, Number(Astro.url.searchParams.get('page') ?? 1) || 1);
 

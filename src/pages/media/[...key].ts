@@ -3,7 +3,11 @@ import { first, getDb, getEnv } from '../../lib/db';
 
 export const prerender = false;
 
-const HEADERS = { 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' };
+const HEADERS = {
+  'Cache-Control': 'public, max-age=86400',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+};
 
 export const GET: APIRoute = async ({ params, locals }) => {
   const key = params.key ?? '';

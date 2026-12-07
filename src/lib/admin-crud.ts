@@ -87,6 +87,33 @@ export async function deleteRow(db: D1Database, def: ResourceDef, id: string | n
   return { ok: true, id };
 }
 
+/** 將 IP 正規化（IPv6 歸納至 /64 子網段，避免輪換介面位址繞過限流）。 */
+export function normalizeIp(raw: string | null | undefined): string | null {
+  const ip = (raw ?? '').trim().toLowerCase();
+  if (!ip) return null;
+  if (ip.includes(':')) {
+    const clean = ip.split('%')[0];
+    const [left, right] = clean.split('::');
+    const lParts = left ? left.split(':').filter(Boolean) : [];
+    const rParts = right !== undefined ? (right ? right.split(':').filter(Boolean) : []) : [];
+    const missing = right !== undefined ? Math.max(0, 8 - lParts.length - rParts.length) : 0;
+    const full = [...lParts, ...Array(missing).fill('0'), ...rParts].slice(0, 4).map((h) => h.padStart(4, '0'));
+    while (full.length < 4) full.push('0000');
+    return `${full.join(':')}::/64`;
+  }
+  return ip.slice(0, 64);
+}
+
 export function clientIp(request: Request): string | null {
-  return request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+  const cfIp = request.headers.get('cf-connecting-ip');
+  if (cfIp) return normalizeIp(cfIp);
+  try {
+    const host = new URL(request.url).hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return normalizeIp(request.headers.get('x-forwarded-for')?.split(',')[0]);
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
 }

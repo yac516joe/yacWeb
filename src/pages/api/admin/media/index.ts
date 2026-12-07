@@ -23,16 +23,18 @@ function sniff(b: Uint8Array): string | null {
 }
 
 export const GET: APIRoute = async ({ locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const rows = await all(getDb(locals), 'SELECT id, public_url, file_name, mime_type, file_size, created_at FROM media_assets ORDER BY id DESC LIMIT 200');
   return Response.json({ items: rows, enabled: true, backend: getEnv(locals).MEDIA_BUCKET ? 'r2' : 'd1' });
 };
 
 export const POST: APIRoute = async (ctx) => {
+  if (!ctx.locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   try {
     return await upload(ctx);
   } catch (e) {
     console.error('media upload error', e);
-    return Response.json({ error: `上傳失敗：${e instanceof Error ? e.message : String(e)}` }, { status: 500 });
+    return Response.json({ error: '上傳失敗，請稍後再試' }, { status: 500 });
   }
 };
 
@@ -56,7 +58,7 @@ const upload: APIRoute = async ({ request, locals }) => {
     else await db.prepare('INSERT INTO media_blobs (storage_key, mime_type, data_b64) VALUES (?, ?, ?)').bind(key, mime, toBase64(bytes)).run();
   } catch (e) {
     console.error('media upload failed', e);
-    return Response.json({ error: `圖片儲存失敗：${e instanceof Error ? e.message : String(e)}` }, { status: 502 });
+    return Response.json({ error: '圖片儲存失敗，請稍後再試' }, { status: 502 });
   }
   const publicUrl = env.MEDIA_BUCKET && env.PUBLIC_MEDIA_BASE_URL ? `${env.PUBLIC_MEDIA_BASE_URL.replace(/\/$/, '')}/${key}` : `/media/${key}`;
   const res = await db

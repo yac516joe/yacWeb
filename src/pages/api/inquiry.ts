@@ -6,6 +6,7 @@ import { parseInquiry, sendInquiryMail } from '../../lib/inquiry';
 export const prerender = false;
 
 const HOURLY_LIMIT = 5;
+const GLOBAL_HOURLY_LIMIT = 60;
 
 export const POST: APIRoute = async ({ request, locals }) => {
   let body: unknown;
@@ -32,6 +33,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
     if ((recent?.n ?? 0) >= HOURLY_LIMIT) return Response.json({ error: '送出次數過多，請稍後再試或直接來電' }, { status: 429 });
   }
+  const totalRecent = await first<{ n: number }>(db, "SELECT COUNT(*) AS n FROM inquiries WHERE created_at > datetime('now', '-1 hour')");
+  if ((totalRecent?.n ?? 0) >= GLOBAL_HOURLY_LIMIT) return Response.json({ error: '系統忙碌中，請稍後再試或直接來電' }, { status: 429 });
 
   const ins = await db
     .prepare('INSERT INTO inquiries (name, company, email, tel, note, items_json, ip_address) VALUES (?, ?, ?, ?, ?, ?, ?)')

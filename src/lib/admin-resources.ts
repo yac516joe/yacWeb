@@ -1,3 +1,5 @@
+import { isSafeMediaUrl } from './sanitize';
+
 // 後台資源設定：表單欄位、列表欄位與驗證規則。
 // 通用 CRUD（/api/admin/[resource]）與後台頁面皆由此設定驅動；產品另有專用邏輯（admin-products.ts）。
 
@@ -292,6 +294,15 @@ export function parseValues(def: ResourceDef, body: Record<string, unknown>, mod
       case 'slug':
         if (!str) return { error: `請填寫「${f.label}」` };
         if (!SLUG_RE.test(str)) return { error: `「${f.label}」只能包含英數字與 - . _，且以英數字開頭` };
+        values[f.name] = str;
+        break;
+      case 'image':
+        if (!str) {
+          if (f.required) return { error: `請填寫「${f.label}」` };
+          values[f.name] = f.nullable ? null : '';
+          break;
+        }
+        if (!isSafeMediaUrl(str)) return { error: `「${f.label}」網址格式不合法` };
         values[f.name] = str;
         break;
       default: {

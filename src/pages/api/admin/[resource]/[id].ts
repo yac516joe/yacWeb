@@ -6,6 +6,7 @@ import { clientIp, deleteRow, getRow, updateRow } from '../../../../lib/admin-cr
 export const prerender = false;
 
 export const GET: APIRoute = async ({ params, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const def = RESOURCES[params.resource ?? ''];
   if (!def) return Response.json({ error: '找不到資源' }, { status: 404 });
   const row = await getRow(getDb(locals), def, params.id ?? '');
@@ -13,6 +14,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
 };
 
 export const PUT: APIRoute = async ({ params, request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const def = RESOURCES[params.resource ?? ''];
   if (!def) return Response.json({ error: '找不到資源' }, { status: 404 });
   let body: Record<string, unknown>;
@@ -23,11 +25,12 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   }
   const parsed = parseValues(def, body, 'update');
   if ('error' in parsed) return Response.json({ error: parsed.error }, { status: 400 });
-  const res = await updateRow(getDb(locals), def, params.id ?? '', parsed.values, locals.admin!.username, clientIp(request));
+  const res = await updateRow(getDb(locals), def, params.id ?? '', parsed.values, locals.admin.username, clientIp(request));
   return res.ok ? Response.json({ id: res.id }) : Response.json({ error: res.error }, { status: res.status });
 };
 
 export const DELETE: APIRoute = async ({ params, request, locals }) => {
+  if (!locals.admin) return Response.json({ error: '尚未登入' }, { status: 401 });
   const def = RESOURCES[params.resource ?? ''];
   if (!def || !def.canDelete) return Response.json({ error: '不可刪除' }, { status: 404 });
   const res = await deleteRow(getDb(locals), def, params.id ?? '', locals.admin!.username, clientIp(request));

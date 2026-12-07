@@ -48,8 +48,14 @@ export function expandProduct(p: ProductDetail, columns: ColumnDef[]): Cell[][] 
   return rows;
 }
 
+/** 防止 Excel 公式注入（以 =, +, @, Tab, CR 或 -函數 開頭時加上前綴單引號）。 */
+export function sanitizeCsvCell(v: string): string {
+  return /^[=+\t\r@]|^-[A-Za-z(]/.test(v) ? `'${v}` : v;
+}
+
 function csvEscape(v: string): string {
-  return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const safe = sanitizeCsvCell(v);
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 /** 匯出為 CSV（每個適用車款一列，欄位順序同型錄頁；UTF-8 BOM 讓 Excel 正確顯示中文）。 */
