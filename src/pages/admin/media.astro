@@ -2,14 +2,16 @@
 import Admin from '../../layouts/Admin.astro';
 import MediaLibrary from '../../islands/admin/MediaLibrary';
 import { all, getDb, getEnv } from '../../lib/db';
+import { useI18n } from '../../lib/i18n';
 
 export const prerender = false;
 const db = getDb(Astro.locals);
 const items = await all(db, 'SELECT id, public_url, file_name, mime_type, file_size, created_at FROM media_assets ORDER BY id DESC LIMIT 200');
 const hasR2 = !!getEnv(Astro.locals).MEDIA_BUCKET;
+const { lang, t } = useI18n(Astro.locals);
 ---
-<Admin title="圖片庫" active="media">
-  <div class="page-h"><div><h1>圖片庫</h1><p>新上傳的圖片存放於 {hasR2 ? 'Cloudflare R2' : 'D1 資料庫（單檔上限 1 MB）'}；舊產品圖片仍沿用原本路徑</p></div></div>
-  {!hasR2 && <div class="flash warn">尚未綁定 R2 Bucket：目前以 D1 備援儲存圖片，單檔上限 1 MB；啟用 R2 後即自動改存 R2。</div>}
-  <MediaLibrary client:load items={items as any} enabled={true} />
+<Admin title={t('Media library', '圖片庫')} active="media">
+  <div class="page-h"><div><h1>{t('Media library', '圖片庫')}</h1><p>{t(`New uploads are stored in ${hasR2 ? 'Cloudflare R2' : 'the D1 database (1 MB per file)'}; older product images keep their original paths`, `新上傳的圖片存放於 ${hasR2 ? 'Cloudflare R2' : 'D1 資料庫（單檔上限 1 MB）'}；舊產品圖片仍沿用原本路徑`)}</p></div></div>
+  {!hasR2 && <div class="flash warn">{t('No R2 bucket is bound: images are currently stored in D1 as a fallback (1 MB per file). Once R2 is enabled, images are stored there automatically.', '尚未綁定 R2 Bucket：目前以 D1 備援儲存圖片，單檔上限 1 MB；啟用 R2 後即自動改存 R2。')}</div>}
+  <MediaLibrary client:load lang={lang} items={items as any} enabled={true} />
 </Admin>

@@ -1,14 +1,17 @@
 ---
 import Base from '../layouts/Base.astro';
 import { getDb } from '../lib/db';
+import { useI18n } from '../lib/i18n';
 import { getSitePage } from '../lib/queries';
 
-const page = await getSitePage<{ company?: string; address?: string; tel?: string; fax?: string; email?: string; website?: string }>(getDb(Astro.locals), 'contact');
+const { lang, t } = useI18n(Astro.locals);
+const page = await getSitePage<{ company?: string; address?: string; tel?: string; fax?: string; email?: string; website?: string }>(getDb(Astro.locals), 'contact', lang);
 const c = page?.content ?? {};
+const heading = t('Contact & Inquiry', '聯絡詢價');
 ---
-<Base nav="contact" title="聯絡詢價" description="YAC 華佑科技聯絡方式與詢價。">
-  <nav class="crumb"><a href="/">首頁</a> / <b>聯絡詢價</b></nav>
-  <div class="page-h"><h1>{page?.title ?? '聯絡我們'}</h1><p>CONTACT</p></div>
+<Base nav="contact" title={heading} description={t('How to contact YAC C.V. Joint and request a quote.', 'YAC 華佑科技聯絡方式與詢價。')}>
+  <nav class="crumb"><a href="/">{t('Home', '首頁')}</a> / <b>{heading}</b></nav>
+  <div class="page-h"><h1>{page?.title ?? t('Contact Us', '聯絡我們')}</h1><p>CONTACT</p></div>
   <div class="contact-grid">
     {c.company && <div><small>COMPANY</small><b>{c.company}</b></div>}
     {c.address && <div><small>ADDRESS</small><b>{c.address}</b></div>}
@@ -17,7 +20,7 @@ const c = page?.content ?? {};
     {c.email && <div><small>E-MAIL</small><b><a href={`mailto:${c.email}`} style="color:var(--yac)">{c.email}</a></b></div>}
   </div>
   <div class="cta" style="padding:24px var(--pad) 0">
-    <a class="btn" href="/inquiry">填寫詢價單 <span class="arr">→</span></a>
-    <a class="btn ghost" href="/catalog">瀏覽型錄</a>
+    <a class="btn" href="/inquiry">{t('Fill in inquiry', '填寫詢價單')} <span class="arr">→</span></a>
+    <a class="btn ghost" href="/catalog">{t('Browse catalog', '瀏覽型錄')}</a>
   </div>
 </Base>

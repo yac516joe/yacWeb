@@ -17,11 +17,14 @@ import { cleanQuery, isSafeMediaUrl, safeJson, sanitizeHtml } from '../src/lib/s
 import { parseInquiry } from '../src/lib/inquiry';
 import { normalizeRef } from '../src/lib/columns';
 import { searchTokens, type ProductDetail } from '../src/lib/queries';
-import { parseValues, RESOURCES, validateColumns } from '../src/lib/admin-resources';
+import { parseValues, getResources, validateColumns } from '../src/lib/admin-resources';
 import { csvToProducts, parseCsv, parseProductInput } from '../src/lib/admin-products';
 import { clientIp, normalizeIp } from '../src/lib/admin-crud';
 import { expandProduct, productsToCsv, sanitizeCsvCell } from '../src/lib/table';
 import type { ColumnDef } from '../src/lib/columns';
+import { langHref, localizeText, makeT, parseLang, pick, useI18n } from '../src/lib/i18n';
+
+const zh = makeT('zh');
 
 describe('auth', () => {
   it('hashes and verifies passwords', async () => {
@@ -197,29 +200,32 @@ describe('search helpers', () => {
 
 describe('admin resource validation', () => {
   it('validates column definitions', () => {
-    expect(validateColumns([{ key: 'yac', label: 'YAC', source: 'yac' }])).toBeNull();
-    expect(validateColumns([])).not.toBeNull();
-    expect(validateColumns([{ key: 'a', label: 'A', source: 'bogus' }])).not.toBeNull();
+    expect(validateColumns([{ key: 'yac', label: 'YAC', source: 'yac' }], zh)).toBeNull();
+    expect(validateColumns([], zh)).not.toBeNull();
+    expect(validateColumns([{ key: 'a', label: 'A', source: 'bogus' }], zh)).not.toBeNull();
     expect(
-      validateColumns([
-        { key: 'a', label: 'A', source: 'yac' },
-        { key: 'a', label: 'B', source: 'photo' },
-      ]),
+      validateColumns(
+        [
+          { key: 'a', label: 'A', source: 'yac' },
+          { key: 'a', label: 'B', source: 'photo' },
+        ],
+        zh,
+      ),
     ).toMatch(/重複/);
   });
 
   it('parses news input and rejects bad slugs', () => {
-    const def = RESOURCES.news;
-    const ok = parseValues(def, { slug: 'new-1', title_zh: '標題', is_published: true, published_at: '' }, 'create');
+    const def = getResources(zh).news;
+    const ok = parseValues(def, { slug: 'new-1', title_zh: '標題', is_published: true, published_at: '' }, 'create', zh);
     expect('values' in ok && ok.values.slug).toBe('new-1');
     expect('values' in ok && ok.values.is_published).toBe(1);
-    expect(parseValues(def, { slug: 'bad slug', title_zh: 'x' }, 'create')).toHaveProperty('error');
-    expect(parseValues(def, { slug: 'ok', title_zh: '' }, 'create')).toHaveProperty('error');
+    expect(parseValues(def, { slug: 'bad slug', title_zh: 'x' }, 'create', zh)).toHaveProperty('error');
+    expect(parseValues(def, { slug: 'ok', title_zh: '' }, 'create', zh)).toHaveProperty('error');
   });
 
   it('skips createOnly fields on update', () => {
-    const def = RESOURCES['site-pages'];
-    const r = parseValues(def, { title: 'T', content_json: '{"a":1}' }, 'update');
+    const def = getResources(zh)['site-pages'];
+    const r = parseValues(def, { title: 'T', content_json: '{"a":1}' }, 'update', zh);
     expect('values' in r && 'page_key' in r.values).toBe(false);
   });
 });
@@ -269,7 +275,7 @@ describe('catalog table + CSV', () => {
 
   it('round-trips export → import', () => {
     const csv = productsToCsv([product()], columns, columns.map((c) => c.label));
-    const parsed = csvToProducts(parseCsv(csv), columns, 1);
+    const parsed = csvToProducts(parseCsv(csv), columns, 1, zh);
     expect(parsed.error).toBeUndefined();
     expect(parsed.products).toHaveLength(1);
     const p = parsed.products[0];
@@ -288,7 +294,7 @@ describe('catalog table + CSV', () => {
   });
 
   it('rejects mismatched column counts', () => {
-    expect(csvToProducts([['a', 'b'], ['1', '2']], columns, 1).error).toMatch(/欄位數不符/);
+    expect(csvToProducts([['a', 'b'], ['1', '2']], columns, 1, zh).error).toMatch(/欄位數不符/);
   });
 
   it('neutralizes CSV formula injection and preserves round-trip import', () => {
@@ -299,16 +305,17 @@ describe('catalog table + CSV', () => {
     p.apps[0].car_model = '=HYPERLINK("https://evil.example")';
     const csv = productsToCsv([p], columns, columns.map((c) => c.label));
     expect(csv).toContain("'=HYPERLINK");
-    const parsed = csvToProducts(parseCsv(csv), columns, 1);
+    const parsed = csvToProducts(parseCsv(csv), columns, 1, zh);
     expect(parsed.products[0].apps[0].car_model).toBe('=HYPERLINK("https://evil.example")');
   });
 
   it('validates product input', () => {
-    expect(parseProductInput({ page_id: 1, yac_no: '' })).toHaveProperty('error');
-    expect(parseProductInput({ page_id: 0, yac_no: 'A' })).toHaveProperty('error');
-    expect(parseProductInput({ page_id: 1, yac_no: 'A', specs: { 'bad key': '1' } })).toHaveProperty('error');
-    expect(parseProductInput({ page_id: 1, yac_no: 'A', primary_image_url: 'https://a.b/?x=1&y=" onerror="alert(1)' })).toHaveProperty('error');
-    const ok = parseProductInput({ page_id: 1, yac_no: 'A', apps: [{ car_model: 'X' }, {}], refs: [{ ref_type: 'oem', ref_no: '1' }, { ref_type: 'oem', ref_no: '' }] });
+    const parse = (body: Record<string, unknown>) => parseProductInput(body, zh);
+    expect(parse({ page_id: 1, yac_no: '' })).toHaveProperty('error');
+    expect(parse({ page_id: 0, yac_no: 'A' })).toHaveProperty('error');
+    expect(parse({ page_id: 1, yac_no: 'A', specs: { 'bad key': '1' } })).toHaveProperty('error');
+    expect(parse({ page_id: 1, yac_no: 'A', primary_image_url: 'https://a.b/?x=1&y=" onerror="alert(1)' })).toHaveProperty('error');
+    const ok = parse({ page_id: 1, yac_no: 'A', apps: [{ car_model: 'X' }, {}], refs: [{ ref_type: 'oem', ref_no: '1' }, { ref_type: 'oem', ref_no: '' }] });
     expect('value' in ok && ok.value.apps).toHaveLength(1);
     expect('value' in ok && ok.value.refs).toEqual([{ ref_type: 'OEM', ref_no: '1' }]);
   });
@@ -317,14 +324,35 @@ describe('catalog table + CSV', () => {
 describe('inquiry', () => {
   const base = { name: ' 王小明 ', email: 'a@b.com', items: [{ yac: 'AA-02', series: 'Audi' }, { yac: '' }] };
   it('驗證並整理欄位', () => {
-    const r = parseInquiry(base);
+    const r = parseInquiry(base, zh);
     expect('value' in r && r.value.name).toBe('王小明');
     expect('value' in r && r.value.items).toEqual([{ yac: 'AA-02', series: 'Audi' }]);
   });
   it('拒絕缺少姓名、錯誤 Email 或空清單', () => {
-    expect('error' in parseInquiry({ ...base, name: '' })).toBe(true);
-    expect('error' in parseInquiry({ ...base, email: 'nope' })).toBe(true);
-    expect('error' in parseInquiry({ ...base, items: [] })).toBe(true);
-    expect('error' in parseInquiry(null)).toBe(true);
+    expect('error' in parseInquiry({ ...base, name: '' }, zh)).toBe(true);
+    expect('error' in parseInquiry({ ...base, email: 'nope' }, zh)).toBe(true);
+    expect('error' in parseInquiry({ ...base, items: [] }, zh)).toBe(true);
+    expect('error' in parseInquiry(null, zh)).toBe(true);
+  });
+});
+
+describe('i18n', () => {
+  it('defaults to English and switches only on known values', () => {
+    expect(useI18n({}).t('Home', '首頁')).toBe('Home');
+    expect(useI18n({ lang: 'zh' }).t('Home', '首頁')).toBe('首頁');
+    expect(parseLang('zh')).toBe('zh');
+    expect(parseLang('fr')).toBeNull();
+  });
+
+  it('prefers English content and cleans full-width text in the fallback', () => {
+    expect(pick('en', '中文', 'English')).toBe('English');
+    expect(pick('en', 'ATV-AD（二）', ' ')).toBe('ATV-AD (2)');
+    expect(pick('zh', '中文', 'English')).toBe('中文');
+    expect(localizeText('A、B（新開發）', 'en')).toBe('A, B (New)');
+    expect(localizeText('A、B', 'zh')).toBe('A、B');
+  });
+
+  it('keeps the query string when switching language', () => {
+    expect(langHref(new URL('https://x.test//search?q=AA&lang=en'), 'zh')).toBe('/search?q=AA&lang=zh');
   });
 });

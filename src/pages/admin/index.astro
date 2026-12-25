@@ -1,6 +1,7 @@
 ---
 import Admin from '../../layouts/Admin.astro';
 import { all, first, getDb, getEnv } from '../../lib/db';
+import { useI18n } from '../../lib/i18n';
 
 export const prerender = false;
 
@@ -21,47 +22,48 @@ const recent = await all<{ id: number; actor: string; action: string; target_tab
   'SELECT id, actor, action, target_table, target_id, created_at FROM admin_audit_logs ORDER BY id DESC LIMIT 8',
 );
 const r2 = !!getEnv(Astro.locals).MEDIA_BUCKET;
+const { t } = useI18n(Astro.locals);
 
 const stats = [
-  { label: '未處理詢價', v: counts?.inquiries ?? 0 },
-  { label: '產品料號', v: counts?.products ?? 0 },
-  { label: '未公開', v: counts?.hidden ?? 0 },
-  { label: '型錄頁', v: counts?.pages ?? 0 },
-  { label: '產品線', v: counts?.categories ?? 0 },
-  { label: '車廠', v: counts?.brands ?? 0 },
-  { label: '消息', v: counts?.news ?? 0 },
+  { label: t('Open inquiries', '未處理詢價'), v: counts?.inquiries ?? 0 },
+  { label: t('Part numbers', '產品料號'), v: counts?.products ?? 0 },
+  { label: t('Unpublished', '未公開'), v: counts?.hidden ?? 0 },
+  { label: t('Catalog pages', '型錄頁'), v: counts?.pages ?? 0 },
+  { label: t('Product lines', '產品線'), v: counts?.categories ?? 0 },
+  { label: t('Car makes', '車廠'), v: counts?.brands ?? 0 },
+  { label: t('News', '消息'), v: counts?.news ?? 0 },
 ];
 const quick = [
-  { href: '/admin/products/new', label: '新增產品' },
-  { href: '/admin/news/new', label: '發布最新消息' },
-  { href: '/admin/import', label: 'CSV 匯入' },
-  { href: '/admin/media', label: '上傳圖片' },
+  { href: '/admin/products/new', label: t('New product', '新增產品') },
+  { href: '/admin/news/new', label: t('Post news', '發布最新消息') },
+  { href: '/admin/import', label: t('CSV import', 'CSV 匯入') },
+  { href: '/admin/media', label: t('Upload images', '上傳圖片') },
 ];
 ---
-<Admin title="儀表板" active="dashboard">
+<Admin title={t('Dashboard', '儀表板')} active="dashboard">
   <div class="page-h">
-    <div><h1>儀表板</h1><p>YAC 網站內容管理總覽</p></div>
+    <div><h1>{t('Dashboard', '儀表板')}</h1><p>{t('Overview of YAC website content', 'YAC 網站內容管理總覽')}</p></div>
   </div>
   <div class="stats">
     {stats.map((s) => <div class="stat"><small>{s.label}</small><b>{s.v.toLocaleString()}</b></div>)}
   </div>
-  {!r2 && <div class="flash warn">尚未綁定 R2 Bucket：圖片暫存於 D1（單檔上限 1 MB）；啟用 R2 後自動改存 R2。</div>}
+  {!r2 && <div class="flash warn">{t('No R2 bucket is bound: images are stored in D1 for now (1 MB per file). Once R2 is enabled, images are stored there automatically.', '尚未綁定 R2 Bucket：圖片暫存於 D1（單檔上限 1 MB）；啟用 R2 後自動改存 R2。')}</div>}
   <div class="card">
-    <div class="card-h"><h2>快速操作</h2></div>
+    <div class="card-h"><h2>{t('Quick actions', '快速操作')}</h2></div>
     <div class="card-b" style="display:flex;gap:10px;flex-wrap:wrap">
       {quick.map((q) => <a class="btn ghost" href={q.href}>{q.label}</a>)}
     </div>
   </div>
   <div class="card">
-    <div class="card-h"><h2>最近操作</h2><a href="/admin/audit" class="mono" style="font-size:12px">全部紀錄 →</a></div>
+    <div class="card-h"><h2>{t('Recent activity', '最近操作')}</h2><a href="/admin/audit" class="mono" style="font-size:12px">{t('All records', '全部紀錄')} →</a></div>
     <div class="scroll-x">
       <table class="grid">
-        <thead><tr><th>時間 (UTC)</th><th>帳號</th><th>動作</th><th>對象</th></tr></thead>
+        <thead><tr><th>{t('Time (UTC)', '時間 (UTC)')}</th><th>{t('User', '帳號')}</th><th>{t('Action', '動作')}</th><th>{t('Target', '對象')}</th></tr></thead>
         <tbody>
           {recent.map((r) => (
-            <tr><td class="mono">{r.created_at}</td><td>{r.actor}</td><td><span class="pill off">{r.action}</span></td><td class="mono">{r.target_table}{r.target_id ? ` #${r.target_id}` : ''}</td></tr>
+            <tr><td class="mono">{r.created_at}</td><td>{r.actor === '(空白)' ? t('(blank)', '(空白)') : r.actor}</td><td><span class="pill off">{r.action}</span></td><td class="mono">{r.target_table}{r.target_id ? ` #${r.target_id}` : ''}</td></tr>
           ))}
-          {!recent.length && <tr><td colspan="4" class="empty">尚無操作紀錄</td></tr>}
+          {!recent.length && <tr><td colspan="4" class="empty">{t('No activity yet', '尚無操作紀錄')}</td></tr>}
         </tbody>
       </table>
     </div>

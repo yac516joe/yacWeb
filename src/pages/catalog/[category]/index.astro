@@ -1,20 +1,24 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import { getDb } from '../../../lib/db';
+import { localizeText, pick, useI18n } from '../../../lib/i18n';
 import { getCategory, getCategoryPages } from '../../../lib/queries';
 
 const db = getDb(Astro.locals);
+const { lang, t } = useI18n(Astro.locals);
 const category = await getCategory(db, Astro.params.category!);
 if (!category) return new Response(null, { status: 404 });
 const pages = await getCategoryPages(db, category.id);
 if (pages.length === 1) return Astro.redirect(`/catalog/${category.slug}/${pages[0].slug}`, 302);
+const name = pick(lang, category.name_zh, category.name_en);
+const summary = pick(lang, category.summary, category.summary_en);
 ---
-<Base nav="catalog" title={category.name_zh} description={`${category.name_zh}（${category.name_en}）型錄：${pages.length} 個車廠 / 系列規格表。`}>
-  <nav class="crumb"><a href="/">首頁</a> / <a href="/catalog">產品型錄</a> / <b>{category.name_zh}</b></nav>
-  <div class="cat-head"><div><h1>{category.name_zh}</h1><p>{category.name_en.toUpperCase()} · {pages.length} 個系列 · {category.product_count} 型號</p></div></div>
-  {category.summary && <p class="prose" style="padding-bottom:12px">{category.summary}</p>}
+<Base nav="catalog" title={name} description={t(`${name} catalog: ${pages.length} vehicle make / series spec tables.`, `${category.name_zh}（${category.name_en}）型錄：${pages.length} 個車廠 / 系列規格表。`)}>
+  <nav class="crumb"><a href="/">{t('Home', '首頁')}</a> / <a href="/catalog">{t('Product Catalog', '產品型錄')}</a> / <b>{name}</b></nav>
+  <div class="cat-head"><div><h1>{name}</h1><p>{t(`${pages.length} series · ${category.product_count} models`, `${category.name_en.toUpperCase()} · ${pages.length} 個系列 · ${category.product_count} 型號`)}</p></div></div>
+  {summary && <p class="prose" style="padding-bottom:12px">{summary}</p>}
   <div class="cat-tiles">
-    {pages.map((p) => <a href={`/catalog/${category.slug}/${p.slug}`}><span style="font-family:var(--sans);color:var(--ink);font-size:15px;font-weight:500">{p.title}</span><span>{p.product_count}</span></a>)}
-    {pages.length === 0 && <p class="empty">此產品線尚無資料</p>}
+    {pages.map((p) => <a href={`/catalog/${category.slug}/${p.slug}`}><span style="font-family:var(--sans);color:var(--ink);font-size:15px;font-weight:500">{localizeText(p.title, lang)}</span><span>{p.product_count}</span></a>)}
+    {pages.length === 0 && <p class="empty">{t('No data for this product line yet', '此產品線尚無資料')}</p>}
   </div>
 </Base>

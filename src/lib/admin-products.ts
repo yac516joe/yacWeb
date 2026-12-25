@@ -1,5 +1,6 @@
 import { all, first, audit, chunk } from './db';
-import { APP_FIELDS, REF_LABELS, normalizeRef, type ColumnDef } from './columns';
+import { APP_FIELDS, REF_LABELS, normalizeRef, refLabel, type ColumnDef } from './columns';
+import { localizeText, type Lang, type T } from './i18n';
 import { parseColumns, getPageProducts, type ProductDetail } from './queries';
 import { isSafeMediaUrl } from './sanitize';
 import type { Opt } from './admin-resources';
@@ -24,18 +25,18 @@ export interface ProductInput {
 const s = (v: unknown, max = 500): string => (v == null ? '' : String(v).trim().slice(0, max));
 const n = (v: unknown): string | null => s(v) || null;
 
-export function parseProductInput(body: Record<string, any>): { value: ProductInput } | { error: string } {
+export function parseProductInput(body: Record<string, any>, t: T): { value: ProductInput } | { error: string } {
   const page_id = Number(body.page_id);
-  if (!Number.isInteger(page_id) || page_id <= 0) return { error: '請選擇所屬型錄頁' };
+  if (!Number.isInteger(page_id) || page_id <= 0) return { error: t('Please select a catalog page', '請選擇所屬型錄頁') };
   const yac_no = s(body.yac_no, 100);
-  if (!yac_no) return { error: '請填寫 YAC 料號' };
+  if (!yac_no) return { error: t('Please enter the YAC part number', '請填寫 YAC 料號') };
   const sort = body.sort_order === '' || body.sort_order == null ? 0 : Number(body.sort_order);
-  if (!Number.isInteger(sort)) return { error: '排序必須是整數' };
+  if (!Number.isInteger(sort)) return { error: t('Sort order must be a whole number', '排序必須是整數') };
 
   const specs: Record<string, string> = {};
   if (body.specs && typeof body.specs === 'object') {
     for (const [k, v] of Object.entries(body.specs as Record<string, unknown>)) {
-      if (!/^[A-Za-z0-9_]+$/.test(k)) return { error: `規格代碼不合法：${k}` };
+      if (!/^[A-Za-z0-9_]+$/.test(k)) return { error: t(`Invalid spec code: ${k}`, `規格代碼不合法：${k}`) };
       const val = s(v, 200);
       if (val) specs[k] = val;
     }
@@ -43,7 +44,7 @@ export function parseProductInput(body: Record<string, any>): { value: ProductIn
 
   const apps: ProductInput['apps'] = [];
   if (Array.isArray(body.apps)) {
-    if (body.apps.length > 200) return { error: '適用車款最多 200 筆' };
+    if (body.apps.length > 200) return { error: t('At most 200 applications', '適用車款最多 200 筆') };
     for (const a of body.apps as Record<string, unknown>[]) {
       const row: ProductInput['apps'][number] = {};
       let any = false;
@@ -58,18 +59,18 @@ export function parseProductInput(body: Record<string, any>): { value: ProductIn
 
   const refs: ProductInput['refs'] = [];
   if (Array.isArray(body.refs)) {
-    if (body.refs.length > 200) return { error: '對照料號最多 200 筆' };
+    if (body.refs.length > 200) return { error: t('At most 200 cross references', '對照料號最多 200 筆') };
     for (const r of body.refs as Record<string, unknown>[]) {
       const ref_no = s(r?.ref_no, 100);
       const ref_type = s(r?.ref_type, 30).toUpperCase();
       if (!ref_no) continue;
-      if (!ref_type || !/^[A-Z0-9-]+$/.test(ref_type)) return { error: `對照類型不合法：${ref_type}` };
+      if (!ref_type || !/^[A-Z0-9-]+$/.test(ref_type)) return { error: t(`Invalid reference type: ${ref_type}`, `對照類型不合法：${ref_type}`) };
       refs.push({ ref_type, ref_no });
     }
   }
 
   const primary_image_url = n(body.primary_image_url);
-  if (primary_image_url && !isSafeMediaUrl(primary_image_url)) return { error: '產品圖片網址格式不合法' };
+  if (primary_image_url && !isSafeMediaUrl(primary_image_url)) return { error: t('Invalid product image URL', '產品圖片網址格式不合法') };
 
   return {
     value: {
@@ -114,9 +115,9 @@ async function pageInfo(db: D1Database, pageId: number) {
   return first<{ id: number; category_id: number; brand_id: number | null }>(db, 'SELECT id, category_id, brand_id FROM catalog_pages WHERE id = ?', pageId);
 }
 
-export async function createProduct(db: D1Database, v: ProductInput, actor: string, ip: string | null): Promise<MutResult> {
+export async function createProduct(db: D1Database, v: ProductInput, actor: string, ip: string | null, t: T): Promise<MutResult> {
   const page = await pageInfo(db, v.page_id);
-  if (!page) return { ok: false, status: 400, error: '所屬型錄頁不存在' };
+  if (!page) return { ok: false, status: 400, error: t('Catalog page not found', '所屬型錄頁不存在') };
   const res = await db
     .prepare(
       `INSERT INTO products (page_id, category_id, brand_id, yac_no, yac_no_normalized, yac_no_left, car_series, specs_json, notes, primary_image_url, is_published, sort_order)
@@ -131,11 +132,11 @@ export async function createProduct(db: D1Database, v: ProductInput, actor: stri
   return { ok: true, id };
 }
 
-export async function updateProduct(db: D1Database, id: number, v: ProductInput, actor: string, ip: string | null): Promise<MutResult> {
+export async function updateProduct(db: D1Database, id: number, v: ProductInput, actor: string, ip: string | null, t: T): Promise<MutResult> {
   const before = await first<Record<string, any>>(db, 'SELECT * FROM products WHERE id = ?', id);
-  if (!before) return { ok: false, status: 404, error: '產品不存在' };
+  if (!before) return { ok: false, status: 404, error: t('Product not found', '產品不存在') };
   const page = await pageInfo(db, v.page_id);
-  if (!page) return { ok: false, status: 400, error: '所屬型錄頁不存在' };
+  if (!page) return { ok: false, status: 400, error: t('Catalog page not found', '所屬型錄頁不存在') };
   const stmts = [
     db
       .prepare(
@@ -147,7 +148,7 @@ export async function updateProduct(db: D1Database, id: number, v: ProductInput,
     db.prepare('DELETE FROM product_cross_refs WHERE product_id = ?').bind(id),
     ...childStatements(db, id, v),
   ];
-  if (stmts.length > 90) return { ok: false, status: 400, error: '適用車款與對照料號合計過多，請拆分' };
+  if (stmts.length > 90) return { ok: false, status: 400, error: t('Too many applications and cross references combined; please split them', '適用車款與對照料號合計過多，請拆分') };
   await db.batch(stmts);
   const diff: Record<string, unknown> = {};
   for (const k of ['yac_no', 'yac_no_left', 'car_series', 'notes', 'primary_image_url', 'is_published', 'sort_order', 'page_id'] as const) {
@@ -159,9 +160,9 @@ export async function updateProduct(db: D1Database, id: number, v: ProductInput,
   return { ok: true, id };
 }
 
-export async function deleteProduct(db: D1Database, id: number, actor: string, ip: string | null): Promise<MutResult> {
+export async function deleteProduct(db: D1Database, id: number, actor: string, ip: string | null, t: T): Promise<MutResult> {
   const before = await first<Record<string, any>>(db, 'SELECT id, yac_no, page_id FROM products WHERE id = ?', id);
-  if (!before) return { ok: false, status: 404, error: '產品不存在' };
+  if (!before) return { ok: false, status: 404, error: t('Product not found', '產品不存在') };
   await db.batch([
     db.prepare('DELETE FROM product_applications WHERE product_id = ?').bind(id),
     db.prepare('DELETE FROM product_cross_refs WHERE product_id = ?').bind(id),
@@ -181,7 +182,7 @@ export interface ProductListRow {
   primary_image_url: string | null;
 }
 
-export async function listProducts(db: D1Database, opts: { q?: string; pageId?: number; page?: number }) {
+export async function listProducts(db: D1Database, opts: { q?: string; pageId?: number; page?: number; lang: Lang }) {
   const where: string[] = [];
   const params: unknown[] = [];
   const q = (opts.q ?? '').trim();
@@ -206,7 +207,7 @@ export async function listProducts(db: D1Database, opts: { q?: string; pageId?: 
   const page = Math.min(Math.max(opts.page ?? 1, 1), pages);
   const rows = await all<ProductListRow>(
     db,
-    `SELECT p.id, p.yac_no, p.car_series, p.is_published, p.primary_image_url, cp.title AS page_title, c.name_zh AS category_name
+    `SELECT p.id, p.yac_no, p.car_series, p.is_published, p.primary_image_url, cp.title AS page_title, ${opts.lang === 'en' ? 'c.name_en' : 'c.name_zh'} AS category_name
      FROM products p JOIN catalog_pages cp ON cp.id = p.page_id JOIN categories c ON c.id = p.category_id
      ${w} ORDER BY c.sort_order, cp.sort_order, p.sort_order, p.id LIMIT ${PRODUCT_PAGE_SIZE} OFFSET ${(page - 1) * PRODUCT_PAGE_SIZE}`,
     ...params,
@@ -214,16 +215,16 @@ export async function listProducts(db: D1Database, opts: { q?: string; pageId?: 
   return { rows, total, page, pages };
 }
 
-export async function pageOptions(db: D1Database): Promise<Opt[]> {
+export async function pageOptions(db: D1Database, lang: Lang): Promise<Opt[]> {
   const rows = await all<{ id: number; title: string; cat: string }>(
     db,
-    'SELECT p.id, p.title, c.name_zh AS cat FROM catalog_pages p JOIN categories c ON c.id = p.category_id ORDER BY c.sort_order, p.sort_order, p.id',
+    `SELECT p.id, p.title, ${lang === 'en' ? 'c.name_en' : 'c.name_zh'} AS cat FROM catalog_pages p JOIN categories c ON c.id = p.category_id ORDER BY c.sort_order, p.sort_order, p.id`,
   );
-  return rows.map((r) => ({ value: r.id, label: `${r.cat}／${r.title}` }));
+  return rows.map((r) => ({ value: r.id, label: lang === 'en' ? `${r.cat} / ${localizeText(r.title, lang)}` : `${r.cat}／${r.title}` }));
 }
 
-export function refTypeOptions(): Opt[] {
-  return Object.entries(REF_LABELS).map(([value, label]) => ({ value, label }));
+export function refTypeOptions(lang: Lang): Opt[] {
+  return Object.keys(REF_LABELS).map((value) => ({ value, label: refLabel(value, lang) }));
 }
 
 // ---------- CSV 匯入（格式同「下載 CSV」） ----------
@@ -264,9 +265,16 @@ export function parseCsv(text: string): string[][] {
 export const IMPORT_MAX_PRODUCTS = 200;
 
 /** 依型錄頁欄位定義，把 CSV 列組成產品（連續且 YAC 料號相同的列視為同一產品的多筆適用車款）。 */
-export function csvToProducts(rows: string[][], columns: ColumnDef[], pageId: number): { products: ProductInput[]; error?: string } {
-  if (rows.length < 2) return { products: [], error: 'CSV 沒有資料列' };
-  if (rows[0].length !== columns.length) return { products: [], error: `欄位數不符：此型錄頁有 ${columns.length} 欄，CSV 有 ${rows[0].length} 欄（請使用「下載 CSV」的格式）` };
+export function csvToProducts(rows: string[][], columns: ColumnDef[], pageId: number, t: T): { products: ProductInput[]; error?: string } {
+  if (rows.length < 2) return { products: [], error: t('The CSV has no data rows', 'CSV 沒有資料列') };
+  if (rows[0].length !== columns.length)
+    return {
+      products: [],
+      error: t(
+        `Column count mismatch: this catalog page has ${columns.length} columns, the CSV has ${rows[0].length} (use the "Download CSV" format)`,
+        `欄位數不符：此型錄頁有 ${columns.length} 欄，CSV 有 ${rows[0].length} 欄（請使用「下載 CSV」的格式）`,
+      ),
+    };
   const products: ProductInput[] = [];
   let curKey = '';
   let cur: ProductInput | null = null;
@@ -295,7 +303,7 @@ export function csvToProducts(rows: string[][], columns: ColumnDef[], pageId: nu
       else if (c.source.startsWith('ref.')) for (const part of val.split(/\s*\/\s*/)) if (part) refs.push({ ref_type: c.source.slice(4), ref_no: part });
     }
     const photo = get('photo');
-    if (photo && !isSafeMediaUrl(photo)) return { products: [], error: `產品 ${yac} 的圖片網址格式不合法` };
+    if (photo && !isSafeMediaUrl(photo)) return { products: [], error: t(`Product ${yac} has an invalid image URL`, `產品 ${yac} 的圖片網址格式不合法`) };
     cur = {
       page_id: pageId,
       yac_no: yac,
@@ -312,8 +320,9 @@ export function csvToProducts(rows: string[][], columns: ColumnDef[], pageId: nu
     curKey = yac;
     products.push(cur);
   }
-  if (!products.length) return { products: [], error: '沒有可匯入的產品' };
-  if (products.length > IMPORT_MAX_PRODUCTS) return { products: [], error: `單次最多匯入 ${IMPORT_MAX_PRODUCTS} 個產品（目前 ${products.length}），請拆檔` };
+  if (!products.length) return { products: [], error: t('No products to import', '沒有可匯入的產品') };
+  if (products.length > IMPORT_MAX_PRODUCTS)
+    return { products: [], error: t(`At most ${IMPORT_MAX_PRODUCTS} products per import (got ${products.length}); please split the file`, `單次最多匯入 ${IMPORT_MAX_PRODUCTS} 個產品（目前 ${products.length}），請拆檔`) };
   return { products };
 }
 
@@ -324,9 +333,10 @@ export async function importProducts(
   products: ProductInput[],
   actor: string,
   ip: string | null,
+  t: T,
 ): Promise<{ created: number; updated: number } | { error: string }> {
   const page = await pageInfo(db, pageId);
-  if (!page) return { error: '所屬型錄頁不存在' };
+  if (!page) return { error: t('Catalog page not found', '所屬型錄頁不存在') };
   const existing = await all<{ id: number; yac_no: string; sort_order: number }>(db, 'SELECT id, yac_no, sort_order FROM products WHERE page_id = ?', pageId);
   const byNo = new Map(existing.map((e) => [e.yac_no, e]));
   const maxSort = existing.reduce((m, e) => Math.max(m, e.sort_order), 0);

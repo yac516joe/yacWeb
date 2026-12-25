@@ -5,6 +5,7 @@ import { first, getDb } from '../../../lib/db';
 import { pageOptions, refTypeOptions } from '../../../lib/admin-products';
 import { getProductDetail, parseColumns } from '../../../lib/queries';
 import { APP_FIELDS } from '../../../lib/columns';
+import { useI18n } from '../../../lib/i18n';
 
 export const prerender = false;
 
@@ -52,21 +53,23 @@ const initial = product
     };
 
 const saved = Astro.url.searchParams.get('saved') === '1';
-const title = isNew ? '新增產品' : `編輯產品 ${product!.yac_no}`;
-const pages = await pageOptions(db);
+const { lang, t } = useI18n(Astro.locals);
+const title = isNew ? t('New product', '新增產品') : t(`Edit product ${product!.yac_no}`, `編輯產品 ${product!.yac_no}`);
+const pages = await pageOptions(db, lang);
 ---
-<Admin title={title} active="products" crumb={`產品 / ${isNew ? '新增' : product!.yac_no}`}>
+<Admin title={title} active="products" crumb={`${t('Products', '產品')} / ${isNew ? t('New', '新增') : product!.yac_no}`}>
   <div class="page-h">
     <div><h1>{title}</h1>{!isNew && <p class="mono">products #{idParam}</p>}</div>
-    <a class="btn ghost" href={wantedPage ? `/admin/products?page_id=${wantedPage}` : '/admin/products'}>← 返回列表</a>
+    <a class="btn ghost" href={wantedPage ? `/admin/products?page_id=${wantedPage}` : '/admin/products'}>← {t('Back to list', '返回列表')}</a>
   </div>
-  {saved && <div class="flash ok">已儲存</div>}
+  {saved && <div class="flash ok">{t('Saved', '已儲存')}</div>}
   <ProductEditor
     client:load
+    lang={lang}
     initial={initial}
     isNew={isNew}
     pages={pages}
-    refTypes={refTypeOptions()}
+    refTypes={refTypeOptions(lang)}
     columns={pageRow ? parseColumns(pageRow.columns_json) : []}
   />
 </Admin>
