@@ -300,6 +300,13 @@ img { max-width: 100%; }
   .site-footer .wrap { grid-template-columns: 1fr; }
   .page-h h1, .cat-head h1 { font-size: 28px; }
 }
+@media (max-width: 500px) {
+  .site-header .wrap { gap: 12px; }
+  .brand-t span { display: none; }
+}
+@media (max-width: 440px) {
+  .brand-t { display: none; }
+}
 @media print {
   .util, .site-header, .site-footer, .side, .insp, .btn { display: none !important; }
   .cat-grid { display: block; border: 0; margin: 0; }

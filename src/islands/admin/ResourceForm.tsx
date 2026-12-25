@@ -1,8 +1,10 @@
 import { useState } from 'preact/hooks';
 import type { FieldDef, Opt } from '../../lib/admin-resources';
+import { makeT, type Lang } from '../../lib/i18n';
 import { ImageField, api } from './common';
 
 interface Props {
+  lang: Lang;
   resource: string;
   label: string;
   fields: FieldDef[];
@@ -42,7 +44,8 @@ function toInput(f: FieldDef, v: any): any {
   return v;
 }
 
-export default function ResourceForm({ resource, label, fields, options, initial, isNew, idValue, canDelete, deleteWarn }: Props) {
+export default function ResourceForm({ lang, resource, label, fields, options, initial, isNew, idValue, canDelete, deleteWarn }: Props) {
+  const t = makeT(lang);
   const [form, setForm] = useState<Record<string, any>>(() => Object.fromEntries(fields.map((f) => [f.name, toInput(f, initial[f.name])])));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -61,18 +64,18 @@ export default function ResourceForm({ resource, label, fields, options, initial
       location.href = `/admin/${resource}/${encodeURIComponent(id)}?saved=1`;
       return;
     }
-    setErr(res.data?.error ?? '儲存失敗');
+    setErr(res.data?.error ?? t('Save failed', '儲存失敗'));
     setBusy(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function remove() {
-    if (!confirm(`確定刪除這筆${label}？\n${deleteWarn}`)) return;
+    if (!confirm(t(`Delete this ${label}?\n${deleteWarn}`, `確定刪除這筆${label}？\n${deleteWarn}`))) return;
     setBusy(true);
     const res = await api('DELETE', `/api/admin/${resource}/${encodeURIComponent(idValue)}`);
     if (res.ok) location.href = `/admin/${resource}`;
     else {
-      setErr(res.data?.error ?? '刪除失敗');
+      setErr(res.data?.error ?? t('Delete failed', '刪除失敗'));
       setBusy(false);
     }
   }
@@ -89,12 +92,12 @@ export default function ResourceForm({ resource, label, fields, options, initial
       case 'datetime':
         return <input id={id} type="datetime-local" value={v} onInput={(e) => set(f.name, (e.target as HTMLInputElement).value)} />;
       case 'image':
-        return <ImageField id={id} value={v} onChange={(x) => set(f.name, x)} />;
+        return <ImageField id={id} lang={lang} value={v} onChange={(x) => set(f.name, x)} />;
       case 'select': {
         const opts = options[f.options ?? ''] ?? [];
         return (
           <select id={id} value={String(v ?? '')} onChange={(e) => set(f.name, (e.target as HTMLSelectElement).value)}>
-            <option value="">{f.required ? '請選擇' : '（未指定）'}</option>
+            <option value="">{f.required ? t('Please choose', '請選擇') : t('(Not set)', '（未指定）')}</option>
             {opts.map((o) => (
               <option value={String(o.value)}>{o.label}</option>
             ))}
@@ -138,15 +141,15 @@ export default function ResourceForm({ resource, label, fields, options, initial
       </div>
       <div class="actions">
         <button class="btn" type="submit" disabled={busy}>
-          {busy ? '處理中…' : isNew ? '建立' : '儲存'}
+          {busy ? t('Working…', '處理中…') : isNew ? t('Create', '建立') : t('Save', '儲存')}
         </button>
         <a class="btn ghost" href={`/admin/${resource}`}>
-          取消
+          {t('Cancel', '取消')}
         </a>
         <span class="sp" />
         {canDelete && (
           <button class="btn danger" type="button" disabled={busy} onClick={remove}>
-            刪除
+            {t('Delete', '刪除')}
           </button>
         )}
       </div>

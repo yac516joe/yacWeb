@@ -2,11 +2,14 @@
 import Base from '../../../layouts/Base.astro';
 import { getDb } from '../../../lib/db';
 import { getCategory, getCategoryPages, getPage, getPageProducts, parseColumns } from '../../../lib/queries';
-import { headerZh, legendZh, REF_LABELS } from '../../../lib/columns';
+import { headerLabel, legendLabel, refLabel } from '../../../lib/columns';
+import { localizeText, pick, useI18n } from '../../../lib/i18n';
 import { expandProduct } from '../../../lib/table';
 import { safeJson } from '../../../lib/sanitize';
 
 const db = getDb(Astro.locals);
+const { lang, t } = useI18n(Astro.locals);
+const L = (s: string) => localizeText(s, lang);
 const category = await getCategory(db, Astro.params.category!);
 if (!category) return new Response(null, { status: 404 });
 const page = await getPage(db, category.id, Astro.params.slug!);
@@ -22,36 +25,43 @@ const inspectorData = products.map((p) => ({
   yac: p.yac_no,
   left: p.yac_no_left,
   img: p.primary_image_url,
-  series: p.car_series || p.apps[0]?.car_model || '',
-  specs: specCols.map((c) => [c.short, p.specs[c.key.replace(/^spec\./, '')] ?? p.specs[c.source.slice(5)] ?? '']).filter(([, v]) => v),
-  refs: p.refs.map((r) => `${REF_LABELS[r.ref_type] ?? r.ref_type}: ${r.ref_no}`),
+  series: L(p.car_series || p.apps[0]?.car_model || ''),
+  specs: specCols.map((c) => [c.short, L(p.specs[c.key.replace(/^spec\./, '')] ?? p.specs[c.source.slice(5)] ?? '')]).filter(([, v]) => v),
+  refs: p.refs.map((r) => `${refLabel(r.ref_type, lang)}: ${r.ref_no}`),
   apps: p.apps.length,
 }));
+const inspectorText = {
+  apps: t(' compatible models', ' 款適用車型'),
+  added: t('In inquiry list ', '已在詢價單 '),
+  add: t('Add to inquiry ', '加入詢價單 '),
+  unit: t(' items', ' 筆'),
+};
 const refTypes = [...new Set(products.flatMap((p) => p.refs.map((r) => r.ref_type)))];
-const title = `${page.title} ${category.name_zh}`;
+const catName = pick(lang, category.name_zh, category.name_en);
+const pageTitle = L(page.title);
 ---
-<Base nav="catalog" title={title} description={`${category.name_zh} ${page.title} 規格表：${products.length} 個型號，含適用車款與 OEM 對照料號。`}>
-  <nav class="crumb"><a href="/">首頁</a> / <a href="/catalog">產品型錄</a> / <a href={`/catalog/${category.slug}`}>{category.name_zh}</a> / <b>{page.title}</b></nav>
+<Base nav="catalog" title={`${pageTitle} ${catName}`} description={t(`${catName} ${pageTitle} spec table: ${products.length} models with vehicle applications and OEM cross reference numbers.`, `${category.name_zh} ${page.title} 規格表：${products.length} 個型號，含適用車款與 OEM 對照料號。`)}>
+  <nav class="crumb"><a href="/">{t('Home', '首頁')}</a> / <a href="/catalog">{t('Product Catalog', '產品型錄')}</a> / <a href={`/catalog/${category.slug}`}>{catName}</a> / <b>{pageTitle}</b></nav>
   <div class="cat-head">
-    <div><h1>{page.title}{page.hand ? ` · ${page.hand}` : ''}</h1><p>{category.name_en.toUpperCase()} · {products.length} 個型號</p></div>
-    <a class="btn ghost" href={`/api/csv?page=${page.id}`} download>下載 CSV <span class="arr">↓</span></a>
+    <div><h1>{pageTitle}{page.hand ? ` · ${page.hand}` : ''}</h1><p>{t(`${catName.toUpperCase()} · ${products.length} models`, `${category.name_en.toUpperCase()} · ${products.length} 個型號`)}</p></div>
+    <a class="btn ghost" href={`/api/csv?page=${page.id}`} download>{t('Download CSV', '下載 CSV')} <span class="arr">↓</span></a>
   </div>
 
   <div class="cat-grid">
     <aside class="side">
-      <h5>搜尋此頁</h5>
-      <div class="srch"><input id="filter" type="search" placeholder="料號 / 車型…" autocomplete="off" aria-label="搜尋此頁" /></div>
-      <h5>{category.name_zh}</h5>
+      <h5>{t('Search this page', '搜尋此頁')}</h5>
+      <div class="srch"><input id="filter" type="search" placeholder={t('Part no. / model…', '料號 / 車型…')} autocomplete="off" aria-label={t('Search this page', '搜尋此頁')} /></div>
+      <h5>{catName}</h5>
       {letters.length > 1 && (
         <div class="az" style="margin-bottom:14px" id="az">
-          <button type="button" data-l="*" class="on">全部</button>
+          <button type="button" data-l="*" class="on">{t('All', '全部')}</button>
           {letters.map((l) => <button type="button" data-l={l}>{l}</button>)}
         </div>
       )}
       <ul id="sib">
         {siblings.map((s) => (
           <li class={s.id === page.id ? 'on' : ''} data-l={(s.title.trim()[0] ?? '').toUpperCase()}>
-            <a href={`/catalog/${category.slug}/${s.slug}`}>{s.title}<span>{s.product_count}</span></a>
+            <a href={`/catalog/${category.slug}/${s.slug}`}>{L(s.title)}<span>{s.product_count}</span></a>
           </li>
         ))}
       </ul>
@@ -59,28 +69,28 @@ const title = `${page.title} ${category.name_zh}`;
 
     <section class="main">
       <div class="tabs" role="tablist">
-        <button type="button" class="on" data-tab="spec" role="tab">規格表</button>
-        <button type="button" data-tab="photo" role="tab">圖片</button>
-        {refTypes.length > 0 && <button type="button" data-tab="ref" role="tab">OEM 對照</button>}
-        <span class="sp"></span><span class="cnt" id="cnt">{products.length} 筆</span>
+        <button type="button" class="on" data-tab="spec" role="tab">{t('Spec table', '規格表')}</button>
+        <button type="button" data-tab="photo" role="tab">{t('Photos', '圖片')}</button>
+        {refTypes.length > 0 && <button type="button" data-tab="ref" role="tab">{t('OEM cross ref.', 'OEM 對照')}</button>}
+        <span class="sp"></span><span class="cnt" id="cnt">{products.length}{inspectorText.unit}</span>
       </div>
       {specCols.length > 0 && (
-        <div class="legend">{specCols.map((c) => <div><b>{c.short}</b>{legendZh(c)}</div>)}</div>
+        <div class="legend">{specCols.map((c) => <div><b>{c.short}</b>{legendLabel(c, lang)}</div>)}</div>
       )}
 
       <div id="tab-spec" class="table-wrap">
-        {products.length === 0 ? <p class="empty">此頁尚無資料</p> : (
+        {products.length === 0 ? <p class="empty">{t('No data on this page yet', '此頁尚無資料')}</p> : (
           <table class="spec">
-            <thead><tr>{columns.map((c) => <th>{headerZh(c)}</th>)}</tr></thead>
+            <thead><tr>{columns.map((c) => <th>{headerLabel(c, lang)}</th>)}</tr></thead>
             {products.map((p) => (
-              <tbody class="prod" data-p={p.id} data-text={[p.yac_no, p.yac_no_left, p.car_series, ...p.apps.map((a) => `${a.car_model} ${a.engine}`), ...p.refs.map((r) => r.ref_no)].filter(Boolean).join(' ').toLowerCase()}>
+              <tbody class="prod" data-p={p.id} data-text={L([p.yac_no, p.yac_no_left, p.car_series, ...p.apps.map((a) => `${a.car_model} ${a.engine}`), ...p.refs.map((r) => r.ref_no)].filter(Boolean).join(' ')).toLowerCase()}>
                 {expandProduct(p, columns).map((row) => (
                   <tr>
                     {row.map((cell) => (
                       <td rowspan={cell.rowspan > 1 ? cell.rowspan : undefined} class={cell.kind === 'text' && /^(spec|ref)\./.test(cell.col.source) ? 'm' : ''}>
                         {cell.kind === 'yac' && <span class="pn">{cell.value}{cell.left && <small>{cell.left}</small>}</span>}
                         {cell.kind === 'photo' && cell.value && <img class="thumb-s" src={cell.value} alt={p.yac_no} loading="lazy" onerror="this.style.display='none'" />}
-                        {cell.kind === 'text' && cell.value}
+                        {cell.kind === 'text' && L(cell.value)}
                       </td>
                     ))}
                   </tr>
@@ -105,12 +115,12 @@ const title = `${page.title} ${category.name_zh}`;
       {refTypes.length > 0 && (
         <div id="tab-ref" class="table-wrap" hidden>
           <table class="spec">
-            <thead><tr><th>YAC 料號</th>{refTypes.map((t) => <th>{REF_LABELS[t] ?? t}</th>)}</tr></thead>
+            <thead><tr><th>{t('YAC No.', 'YAC 料號')}</th>{refTypes.map((r) => <th>{refLabel(r, lang)}</th>)}</tr></thead>
             <tbody>
               {products.filter((p) => p.refs.length).map((p) => (
                 <tr>
                   <td><span class="pn">{p.yac_no}</span></td>
-                  {refTypes.map((t) => <td class="m">{p.refs.filter((r) => r.ref_type === t).map((r) => r.ref_no).join(' / ')}</td>)}
+                  {refTypes.map((type) => <td class="m">{p.refs.filter((r) => r.ref_type === type).map((r) => r.ref_no).join(' / ')}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -121,19 +131,19 @@ const title = `${page.title} ${category.name_zh}`;
 
     <aside class="insp" id="insp" aria-live="polite">
       <div class="ph"><span>PART</span><img id="i-img" alt="" /></div>
-      <h3 id="i-no">選擇料號</h3>
-      <div class="sub" id="i-sub">點選表格中的任一料號，檢視規格與對照資料</div>
+      <h3 id="i-no">{t('Select a part', '選擇料號')}</h3>
+      <div class="sub" id="i-sub">{t('Click any part number in the table to view its specs and cross references', '點選表格中的任一料號，檢視規格與對照資料')}</div>
       <div class="kv" id="i-kv"></div>
       <div id="i-refs" style="margin-top:14px"></div>
-      <button class="btn" type="button" id="i-add" hidden>加入詢價單 <span class="arr">＋</span></button>
+      <button class="btn" type="button" id="i-add" hidden>{inspectorText.add}<span class="arr">+</span></button>
     </aside>
   </div>
 
-  <script is:inline id="insp-data" type="application/json" set:html={safeJson(inspectorData)}></script>
+  <script is:inline id="insp-data" type="application/json" set:html={safeJson({ items: inspectorData, text: inspectorText })}></script>
   <script is:inline>
     (function () {
-      var DATA = [];
-      try { DATA = JSON.parse(document.getElementById('insp-data')?.textContent || '[]'); } catch (e) {}
+      var DATA = [], TEXT = {};
+      try { var j = JSON.parse(document.getElementById('insp-data')?.textContent || '{}'); DATA = j.items || []; TEXT = j.text || {}; } catch (e) {}
       var byId = {};
       DATA.forEach(function (d) { byId[d.id] = d; });
       var $ = function (s) { return document.querySelector(s); };
@@ -145,13 +155,13 @@ const title = `${page.title} ${category.name_zh}`;
         document.querySelectorAll('tbody.prod.sel').forEach(function (t) { t.classList.remove('sel'); });
         var tb = document.querySelector('tbody.prod[data-p="' + id + '"]'); if (tb) tb.classList.add('sel');
         $('#i-no').textContent = d.yac + (d.left ? ' / ' + d.left : '');
-        $('#i-sub').textContent = d.series || (d.apps ? d.apps + ' 款適用車型' : '');
+        $('#i-sub').textContent = d.series || (d.apps ? d.apps + TEXT.apps : '');
         var img = $('#i-img'); if (d.img) { img.src = d.img; img.style.display = ''; } else { img.style.display = 'none'; }
         $('#i-kv').innerHTML = d.specs.map(function (s) { return '<div>' + esc(s[0]) + '<b>' + esc(s[1]) + '</b></div>'; }).join('');
         $('#i-refs').innerHTML = d.refs.map(function (r) { return '<span class="pill">' + esc(r) + '</span>'; }).join('');
         var b = $('#i-add'); b.hidden = false; b.classList.remove('added');
         var inq = window.yacInquiry.read().some(function (x) { return x.id === d.id; });
-        b.firstChild.textContent = inq ? '已在詢價單 ' : '加入詢價單 ';
+        b.firstChild.textContent = inq ? TEXT.added : TEXT.add;
         if (inq) b.classList.add('added');
       }
       document.addEventListener('click', function (e) {
@@ -160,7 +170,7 @@ const title = `${page.title} ${category.name_zh}`;
       $('#i-add').addEventListener('click', function () {
         if (!cur) return;
         window.yacInquiry.add({ id: cur.id, yac: cur.yac, series: cur.series, url: location.pathname });
-        this.classList.add('added'); this.firstChild.textContent = '已在詢價單 ';
+        this.classList.add('added'); this.firstChild.textContent = TEXT.added;
       });
       document.querySelectorAll('.tabs [data-tab]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -172,7 +182,7 @@ const title = `${page.title} ${category.name_zh}`;
       f.addEventListener('input', function () {
         var q = f.value.trim().toLowerCase(), n = 0, total = 0;
         document.querySelectorAll('tbody.prod').forEach(function (t) { total++; var show = !q || t.dataset.text.indexOf(q) >= 0; t.hidden = !show; if (show) n++; });
-        $('#cnt').textContent = (q ? n + ' / ' + total : total) + ' 筆';
+        $('#cnt').textContent = (q ? n + ' / ' + total : total) + TEXT.unit;
       });
       var az = $('#az');
       if (az) az.addEventListener('click', function (e) {

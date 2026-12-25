@@ -1,5 +1,6 @@
 import { all, first, chunk } from './db';
 import { normalizeRef, type ColumnDef } from './columns';
+import { pick, type Lang } from './i18n';
 
 export interface Category {
   id: number;
@@ -8,6 +9,7 @@ export interface Category {
   name_zh: string;
   name_en: string;
   summary: string;
+  summary_en?: string | null;
   cover_image: string | null;
   sort_order: number;
   is_published: number;
@@ -79,7 +81,9 @@ export interface NewsPost {
   title_zh: string;
   title_en: string | null;
   summary: string;
+  summary_en?: string | null;
   content_html: string;
+  content_html_en?: string | null;
   cover_image_url: string | null;
   is_pinned: number;
   is_published: number;
@@ -212,6 +216,7 @@ export interface SearchHit {
   page_title: string;
   category_slug: string;
   category_name: string;
+  category_name_en: string;
   summary: string;
 }
 
@@ -264,7 +269,7 @@ export async function searchProducts(db: D1Database, opts: SearchOptions): Promi
   const rows = await all<SearchHit>(
     db,
     `SELECT p.id, p.yac_no, p.yac_no_left, p.car_series, p.primary_image_url,
-            cp.slug AS page_slug, cp.title AS page_title, c.slug AS category_slug, c.name_zh AS category_name,
+            cp.slug AS page_slug, cp.title AS page_title, c.slug AS category_slug, c.name_zh AS category_name, c.name_en AS category_name_en,
             IFNULL((SELECT a.car_model FROM product_applications a WHERE a.product_id = p.id ORDER BY a.sort_order, a.id LIMIT 1), '') AS summary
      FROM products p
      JOIN catalog_pages cp ON cp.id = p.page_id
@@ -294,9 +299,15 @@ export function getNewsPost(db: D1Database, slug: string): Promise<NewsPost | nu
   return first<NewsPost>(db, 'SELECT * FROM news_posts WHERE slug = ? AND is_published = 1', slug);
 }
 
-export async function getSitePage<T = Record<string, any>>(db: D1Database, key: string): Promise<{ title: string; content: T } | null> {
-  const row = await first<{ title: string; content_json: string }>(db, 'SELECT title, content_json FROM site_pages WHERE page_key = ?', key);
-  return row ? { title: row.title, content: parseJson<T>(row.content_json, {} as T) } : null;
+export async function getSitePage<T = Record<string, any>>(db: D1Database, key: string, lang: Lang): Promise<{ title: string; content: T } | null> {
+  const row = await first<{ title: string; content_json: string; title_en?: string | null; content_json_en?: string | null }>(
+    db,
+    'SELECT * FROM site_pages WHERE page_key = ?',
+    key,
+  );
+  if (!row) return null;
+  const json = lang === 'en' && row.content_json_en?.trim() ? row.content_json_en : row.content_json;
+  return { title: pick(lang, row.title, row.title_en), content: parseJson<T>(json, {} as T) };
 }
 
 export async function getHomeStats(db: D1Database) {

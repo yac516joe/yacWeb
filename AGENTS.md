@@ -82,6 +82,7 @@ npm run deploy
 - 與 PLAN 初稿的差異：以原生 D1 prepared statements + 薄型別層取代 Drizzle；Session 為無狀態簽章 Cookie（8 小時）；詢價採 localStorage 詢價單，送出時 `POST /api/inquiry` 存入 D1 `inquiries`（migration `0004`；蜜罐＋每 IP 每小時 5 筆限流），再以 Resend 寄信至 `INQUIRY_TO_EMAIL`（預設 `yac106@yac.com.tw`，Reply-To 為客戶）；未設定 `RESEND_API_KEY` 時只存庫，後台「詢價單」可查看 / 標記處理 / 刪除。後台提供兩種版面（A：shadcn 風、B：Flowbite 企業藍白 ERP 風），頂欄「切換版面」按鈕切換並記在瀏覽器 localStorage。
 - 後台 CSV：每筆適用車款一列，依 YAC 料號 upsert，不刪除；單次上限 200 個產品（免費方案 subrequest 限制）。
 - `news_posts.content_html` 輸出前經 `src/lib/sanitize.ts` 白名單過濾（基本排版標籤、安全連結／圖片）。
+- **雙語（i18n）**：前後台預設**英文**，可切換繁體中文（`?lang=en|zh` → Cookie `yac_lang`，`LangSwitch.astro`）。文案採行內成對寫法 `t('English', '中文')`（無字典鍵）：Astro 用 `useI18n(Astro.locals)`，Preact island 由 `lang` prop + `makeT(lang)`；`src/lib` 的訊息函式需傳入 `t`。資料庫內容用 `pick(lang, zh, en)`，英文欄位留空時回退中文；舊資料的全形標點與中文詞用 `localizeText()` 轉換（僅顯示用，編輯器 / CSV 保留原值）。**新增任何介面文字一律寫成 `t()` 兩種語言。** 詢價通知信語言依送出者當下語言。
 
 ---
 
@@ -121,7 +122,8 @@ npm run deploy
 - [x] **Phase 3：前台**（首頁、11 大產品線型錄、規格表、搜尋、最新產品、公司簡介、聯絡、詢價單、404、舊網址 301）
 - [x] **Phase 4：後台 CMS**（帳密 Session / Cloudflare Access、產品與規格 CRUD、型錄頁 / 產品線 / 車廠 / 消息 / 站內頁面管理、R2 圖片庫、CSV 匯入匯出、操作紀錄）
 - [x] **資安強化與介面優化**（修補 Astro SSR 屬性與 `<script>` 轉義、Middleware URL 解碼與嚴格 CSRF、全站 CSP / 資安標頭、Session 綁定密碼雜湊、登入記憶體備援限流、IPv6 `/64` 歸納、CSV 公式注入防護、GitHub Actions 最小權限與防注入，並放大前後台英文字級）
-- [x] 型別檢查（`astro check`）0 錯誤；單元測試（`npm test`，25 項）通過；`npm run build` 成功。
+- [x] **中英雙語切換**（預設英文；前台、後台、API 訊息全部翻譯；migration `0005` 新增英文內容欄位並回填，後台可編輯）
+- [x] 型別檢查（`astro check`）0 錯誤；單元測試（`npm test`，28 項）通過；`npm run build` 成功。
 
 ### 待辦事項 (Backlog / Next Steps)
 - [ ] **Phase 5：Staging 驗證與正式切換**（步驟見 `docs/DEPLOY.md`；工作流程範本在 `docs/workflows/{ci,deploy}.yml`，因推送權杖無 `workflow` 權限，需有權限者複製到 `.github/workflows/`）
@@ -134,5 +136,6 @@ npm run deploy
   - [x] 已將 `docs/workflows/*.yml` 複製到 `.github/workflows/`（CI 在 PR 上通過）。部署 workflow 需 GitHub Secrets `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` 才能執行（尚未設定）。待辦：比對舊站搜尋結果。
   - [ ] 驗證後切換正式網域；觀察 Search Console 的轉址與 404。舊靜態 `.html` 於穩定後再移除。
   - [x] 詢價單改為存入 D1 並可寄信（Resend）；後台新增「詢價單」頁與主題 B 版面（遠端 D1 已套用 `0004`、Preview 已驗證）。
+  - [ ] 部署雙語版前，先對遠端 D1 套用 `0005_english_content.sql`（`npm run db:migrate:remote`），否則後台儲存英文欄位會失敗。
   - [ ] 啟用寄信：註冊 Resend、驗證 `yac.com.tw` 網域，設定 secrets `RESEND_API_KEY`、`INQUIRY_FROM_EMAIL`（見 `.env.example`）。
   - [ ] 視需要：Cloudflare Access 保護 `/admin`。

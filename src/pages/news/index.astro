@@ -1,20 +1,27 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { getDb } from '../../lib/db';
+import { pick, useI18n } from '../../lib/i18n';
 import { getNews } from '../../lib/queries';
 
+const { lang, t } = useI18n(Astro.locals);
 const news = await getNews(getDb(Astro.locals), 100);
+const heading = t('New Products', '最新產品');
 ---
-<Base nav="news" title="最新產品" description="YAC 最新上市產品與消息。">
-  <nav class="crumb"><a href="/">首頁</a> / <b>最新產品</b></nav>
-  <div class="cat-head"><div><h1>最新產品</h1><p>NEW PRODUCTS</p></div></div>
+<Base nav="news" title={heading} description={t('Latest products and news from YAC.', 'YAC 最新上市產品與消息。')}>
+  <nav class="crumb"><a href="/">{t('Home', '首頁')}</a> / <b>{heading}</b></nav>
+  <div class="cat-head"><div><h1>{heading}</h1><p>NEW PRODUCTS</p></div></div>
   <div class="news-grid" style="padding:0 var(--pad)">
-    {news.map((n) => (
-      <a class="card" href={`/news/${n.slug}`}>
-        <div class="thumb">{n.cover_image_url && <img src={n.cover_image_url} alt={n.title_zh} loading="lazy" />}</div>
-        <div class="cb"><time>{n.published_at.slice(0, 10)}</time><h3>{n.title_zh}</h3>{n.summary && <p>{n.summary}</p>}</div>
-      </a>
-    ))}
+    {news.map((n) => {
+      const title = pick(lang, n.title_zh, n.title_en);
+      const summary = pick(lang, n.summary, n.summary_en);
+      return (
+        <a class="card" href={`/news/${n.slug}`}>
+          <div class="thumb">{n.cover_image_url && <img src={n.cover_image_url} alt={title} loading="lazy" />}</div>
+          <div class="cb"><time>{n.published_at.slice(0, 10)}</time><h3>{title}</h3>{summary && <p>{summary}</p>}</div>
+        </a>
+      );
+    })}
   </div>
-  {news.length === 0 && <p class="empty">目前沒有消息</p>}
+  {news.length === 0 && <p class="empty">{t('No news yet', '目前沒有消息')}</p>}
 </Base>

@@ -23,6 +23,7 @@ interface CatConf {
   nameZh: string;
   nameEn: string;
   summary: string;
+  summaryEn: string;
   index: string;
   dirs: string[];
   brandless?: boolean;
@@ -30,17 +31,17 @@ interface CatConf {
 }
 
 const CATS: CatConf[] = [
-  { slug: 'cvj', nameZh: '等速接頭', nameEn: 'C.V. Joint', summary: '外側等速接頭，涵蓋 70 餘個車廠規格與尺寸對照。', index: 'cvj/cvj.html', dirs: ['cvj/new'], indexFiles: [] },
-  { slug: 'ds', nameZh: '傳動軸', nameEn: 'Drive Shaft', summary: '成品傳動軸總成，依車廠與車型列出左右軸料號與尺寸。', index: 'ds/ds.html', dirs: ['ds'], indexFiles: ['ds.html'] },
-  { slug: 'universal-joint', nameZh: '十字軸／萬向接頭', nameEn: 'Universal Joint', summary: '十字軸、法蘭接頭、花鍵軸與傳動軸零組件。', index: 'universal_joint/universal_joint.html', dirs: ['universal_joint'], brandless: true, indexFiles: ['universal_joint.html'] },
-  { slug: 'steering-rack', nameZh: '轉向機', nameEn: 'Steering Rack', summary: '左駕與右駕動力／機械轉向機型錄。', index: 'steeringrack/steeringrack.html', dirs: ['steeringrack'], indexFiles: ['steeringrack.html'] },
-  { slug: 'accessories', nameZh: '零配件', nameEn: 'Accessories', summary: '防塵套、三叉、球籠、鋼珠、扣環、束環等等速接頭零配件。', index: 'accessories/accessories.html', dirs: ['accessories'], brandless: true, indexFiles: ['accessories.html', 'index.html', 'inboard-joints-list.html', 'absring-list.html'] },
-  { slug: 'inboard-joint', nameZh: '內側接頭', nameEn: 'Inboard Joint', summary: '內側等速接頭（三叉／球籠式）規格對照。', index: 'accessories/inboard-joints-list.html', dirs: ['accessories/Inboard_Joints', 'Inboard_Joints'], indexFiles: [] },
-  { slug: 'hubs', nameZh: '輪轂', nameEn: 'Hubs', summary: '輪轂軸承總成，含 OEM 對照與產品照片。', index: 'hubs/hubs.html', dirs: ['hubs'], indexFiles: ['hubs.html'] },
-  { slug: 'locking-hub', nameZh: '四輪傳動鎖定輪轂', nameEn: '4WD Locking Hub', summary: '四輪傳動車款手動／自動鎖定輪轂。', index: 'lockinghub/locking.html', dirs: ['lockinghub'], indexFiles: ['locking.html'] },
-  { slug: 'steering-pump', nameZh: '動力轉向泵', nameEn: 'Steering Pump', summary: '動力轉向油壓泵，依車廠列出 OEM 對照。', index: 'steeringpump/steeringpump.html', dirs: ['steeringpump'], indexFiles: ['steeringpump.html'] },
-  { slug: 'water-pump', nameZh: '水泵', nameEn: 'Water Pump', summary: '引擎冷卻水泵，依車廠列出 OEM 對照。', index: 'waterpump/waterpump.html', dirs: ['waterpump'], indexFiles: ['waterpump.html'] },
-  { slug: 'brake-disc', nameZh: '煞車碟盤', nameEn: 'Brake Disc', summary: '煞車碟盤，依車廠與型式列出 OEM 對照。', index: 'brakedisc/brakedisc.html', dirs: ['brakedisc'], indexFiles: ['brakedisc.html'] },
+  { slug: 'cvj', nameZh: '等速接頭', nameEn: 'C.V. Joint', summary: '外側等速接頭，涵蓋 70 餘個車廠規格與尺寸對照。', summaryEn: 'Outboard C.V. joints with specification and dimension cross references for more than 70 car makes.', index: 'cvj/cvj.html', dirs: ['cvj/new'], indexFiles: [] },
+  { slug: 'ds', nameZh: '傳動軸', nameEn: 'Drive Shaft', summary: '成品傳動軸總成，依車廠與車型列出左右軸料號與尺寸。', summaryEn: 'Complete drive shaft assemblies, listing left and right part numbers and dimensions by make and model.', index: 'ds/ds.html', dirs: ['ds'], indexFiles: ['ds.html'] },
+  { slug: 'universal-joint', nameZh: '十字軸／萬向接頭', nameEn: 'Universal Joint', summary: '十字軸、法蘭接頭、花鍵軸與傳動軸零組件。', summaryEn: 'Universal joints, flange yokes, splined shafts and drive shaft components.', index: 'universal_joint/universal_joint.html', dirs: ['universal_joint'], brandless: true, indexFiles: ['universal_joint.html'] },
+  { slug: 'steering-rack', nameZh: '轉向機', nameEn: 'Steering Rack', summary: '左駕與右駕動力／機械轉向機型錄。', summaryEn: 'Power and manual steering racks for left-hand and right-hand drive.', index: 'steeringrack/steeringrack.html', dirs: ['steeringrack'], indexFiles: ['steeringrack.html'] },
+  { slug: 'accessories', nameZh: '零配件', nameEn: 'Accessories', summary: '防塵套、三叉、球籠、鋼珠、扣環、束環等等速接頭零配件。', summaryEn: 'C.V. joint accessories: boots, tripods, cages, balls, circlips, clamps and more.', index: 'accessories/accessories.html', dirs: ['accessories'], brandless: true, indexFiles: ['accessories.html', 'index.html', 'inboard-joints-list.html', 'absring-list.html'] },
+  { slug: 'inboard-joint', nameZh: '內側接頭', nameEn: 'Inboard Joint', summary: '內側等速接頭（三叉／球籠式）規格對照。', summaryEn: 'Specification cross references for inboard C.V. joints (tripod and ball type).', index: 'accessories/inboard-joints-list.html', dirs: ['accessories/Inboard_Joints', 'Inboard_Joints'], indexFiles: [] },
+  { slug: 'hubs', nameZh: '輪轂', nameEn: 'Hubs', summary: '輪轂軸承總成，含 OEM 對照與產品照片。', summaryEn: 'Wheel hub bearing assemblies with OEM cross references and product photos.', index: 'hubs/hubs.html', dirs: ['hubs'], indexFiles: ['hubs.html'] },
+  { slug: 'locking-hub', nameZh: '四輪傳動鎖定輪轂', nameEn: '4WD Locking Hub', summary: '四輪傳動車款手動／自動鎖定輪轂。', summaryEn: 'Manual and automatic locking hubs for 4WD vehicles.', index: 'lockinghub/locking.html', dirs: ['lockinghub'], indexFiles: ['locking.html'] },
+  { slug: 'steering-pump', nameZh: '動力轉向泵', nameEn: 'Steering Pump', summary: '動力轉向油壓泵，依車廠列出 OEM 對照。', summaryEn: 'Hydraulic power steering pumps with OEM cross references by car make.', index: 'steeringpump/steeringpump.html', dirs: ['steeringpump'], indexFiles: ['steeringpump.html'] },
+  { slug: 'water-pump', nameZh: '水泵', nameEn: 'Water Pump', summary: '引擎冷卻水泵，依車廠列出 OEM 對照。', summaryEn: 'Engine cooling water pumps with OEM cross references by car make.', index: 'waterpump/waterpump.html', dirs: ['waterpump'], indexFiles: ['waterpump.html'] },
+  { slug: 'brake-disc', nameZh: '煞車碟盤', nameEn: 'Brake Disc', summary: '煞車碟盤，依車廠與型式列出 OEM 對照。', summaryEn: 'Brake discs with OEM cross references by car make and type.', index: 'brakedisc/brakedisc.html', dirs: ['brakedisc'], indexFiles: ['brakedisc.html'] },
 ];
 
 // ---------- 檔案工具 ----------
@@ -295,8 +296,8 @@ const sql: string[] = [
 sql.push(
   ...insertBatches(
     'categories',
-    ['id', 'slug', 'name_zh', 'name_en', 'summary', 'sort_order'],
-    CATS.map((c, i) => [i + 1, c.slug, c.nameZh, c.nameEn, c.summary, (i + 1) * 10]),
+    ['id', 'slug', 'name_zh', 'name_en', 'summary', 'summary_en', 'sort_order'],
+    CATS.map((c, i) => [i + 1, c.slug, c.nameZh, c.nameEn, c.summary, c.summaryEn, (i + 1) * 10]),
   ),
 );
 const catId = new Map(CATS.map((c, i) => [c.slug, i + 1]));
@@ -358,12 +359,15 @@ sql.push(
 // 新聞與網站內容：僅在不存在時寫入，避免覆蓋後台已編輯的內容
 NEWS_SEED.forEach((n, i) => {
   const html = `<p><img src="${n.cover}" alt="${n.title}"></p>`;
+  const htmlEn = `<p><img src="${n.cover}" alt="${n.titleEn}"></p>`;
   sql.push(
-    `INSERT OR IGNORE INTO news_posts (slug, title_zh, summary, content_html, cover_image_url, is_published, published_at) VALUES (${[n.slug, n.title, 'YAC 最新上市產品，歡迎來信詢價。', html, n.cover, 1, `2013-0${i + 1}-01 00:00:00`].map(sqlVal).join(', ')});`,
+    `INSERT OR IGNORE INTO news_posts (slug, title_zh, title_en, summary, summary_en, content_html, content_html_en, cover_image_url, is_published, published_at) VALUES (${[n.slug, n.title, n.titleEn, 'YAC 最新上市產品，歡迎來信詢價。', 'New products from YAC. Inquiries welcome.', html, htmlEn, n.cover, 1, `2013-0${i + 1}-01 00:00:00`].map(sqlVal).join(', ')});`,
   );
 });
 SITE_PAGES.forEach((s) => {
-  sql.push(`INSERT OR IGNORE INTO site_pages (page_key, title, content_json) VALUES (${[s.key, s.title, JSON.stringify(s.content)].map(sqlVal).join(', ')});`);
+  sql.push(
+    `INSERT OR IGNORE INTO site_pages (page_key, title, title_en, content_json, content_json_en) VALUES (${[s.key, s.title, s.titleEn, JSON.stringify(s.content), JSON.stringify(s.contentEn)].map(sqlVal).join(', ')});`,
+  );
 });
 
 // 將實際被引用的圖片複製到 public/images/（保留原相對路徑）；legacy/ 僅作封存

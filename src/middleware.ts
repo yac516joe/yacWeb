@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { normalizePath, resolveAdmin, sameOrigin } from './lib/auth';
 import { lookupLegacyRedirect, isLegacyHtmlPath, legacyImageRedirect } from './lib/redirects';
+import { DEFAULT_LANG, LANG_COOKIE, LANG_PARAM, htmlLang, langCookie, makeT, parseLang } from './lib/i18n';
 
 export { normalizePath, sameOrigin };
 
@@ -33,14 +34,31 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const isApi = lowerPath === '/api' || lowerPath.startsWith('/api/');
   const isMutation = request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS';
 
+  const requestedLang = parseLang(url.searchParams.get(LANG_PARAM));
+  if (requestedLang && !isApi && request.method === 'GET') {
+    const target = new URL(url);
+    target.searchParams.delete(LANG_PARAM);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: target.pathname.replace(/^\/{2,}/, '/') + target.search,
+        'Set-Cookie': langCookie(requestedLang, url.protocol === 'https:'),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+  const lang = parseLang(context.cookies.get(LANG_COOKIE)?.value) ?? DEFAULT_LANG;
+  locals.lang = lang;
+  const t = makeT(lang);
+
   if (isApi && isMutation && !sameOrigin(request)) {
-    return Response.json({ error: '來源不符' }, { status: 403 });
+    return Response.json({ error: t('Cross-origin request rejected', '來源不符') }, { status: 403 });
   }
 
   if ((isAdminPage || isAdminApi) && !PUBLIC_ADMIN.has(lowerPath)) {
     const admin = env ? await resolveAdmin(request, env) : null;
     if (!admin) {
-      if (isAdminApi) return Response.json({ error: '尚未登入或登入已逾時' }, { status: 401 });
+      if (isAdminApi) return Response.json({ error: t('Not signed in or session expired', '尚未登入或登入已逾時') }, { status: 401 });
       return Response.redirect(new URL(`/admin/login?next=${encodeURIComponent(normPath + url.search)}`, url).toString(), 302);
     }
     locals.admin = admin;
@@ -53,6 +71,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (!res.headers.has('Content-Security-Policy')) {
     res.headers.set('Content-Security-Policy', CSP);
+  }
+  if (/^text\/(html|csv)/.test(res.headers.get('Content-Type') ?? '')) {
+    res.headers.set('Content-Language', htmlLang(lang));
+    res.headers.append('Vary', 'Cookie');
   }
   if (isAdminPage || isAdminApi) {
     res.headers.set('Cache-Control', 'no-store');

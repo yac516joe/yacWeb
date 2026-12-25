@@ -1,13 +1,15 @@
 ---
 import Admin from '../../../layouts/Admin.astro';
 import ResourceForm from '../../../islands/admin/ResourceForm';
-import { HAND_OPTIONS, RESOURCES, type Opt } from '../../../lib/admin-resources';
+import { getResources, handOptions, type Opt } from '../../../lib/admin-resources';
 import { all, getDb } from '../../../lib/db';
 import { getRow } from '../../../lib/admin-crud';
+import { localizeText, pick, useI18n } from '../../../lib/i18n';
 
 export const prerender = false;
 
-const def = RESOURCES[Astro.params.resource ?? ''];
+const { lang, t } = useI18n(Astro.locals);
+const def = getResources(t)[Astro.params.resource ?? ''];
 if (!def) return new Response('Not found', { status: 404 });
 
 const idParam = Astro.params.id ?? '';
@@ -22,9 +24,9 @@ if (!isNew) {
   initial = row;
 }
 
-const options: Record<string, Opt[]> = { hand: HAND_OPTIONS };
+const options: Record<string, Opt[]> = { hand: handOptions(t) };
 if (def.fields.some((f) => f.options === 'categories')) {
-  options.categories = (await all<{ id: number; name_zh: string }>(db, 'SELECT id, name_zh FROM categories ORDER BY sort_order, id')).map((r) => ({ value: r.id, label: r.name_zh }));
+  options.categories = (await all<{ id: number; name_zh: string; name_en: string | null }>(db, 'SELECT id, name_zh, name_en FROM categories ORDER BY sort_order, id')).map((r) => ({ value: r.id, label: pick(lang, r.name_zh, r.name_en) }));
 }
 if (def.fields.some((f) => f.options === 'brands')) {
   options.brands = (await all<{ id: number; name: string }>(db, 'SELECT id, name FROM brands ORDER BY name')).map((r) => ({ value: r.id, label: r.name }));
@@ -34,23 +36,26 @@ if (def.fields.some((f) => f.options === 'brands')) {
 let productLink: string | null = null;
 if (def.key === 'catalog-pages' && !isNew) productLink = `/admin/products?page_id=${idParam}`;
 
-const heading = isNew ? `新增${def.label}` : `編輯${def.label}`;
+const heading = isNew ? t(`New ${def.one}`, `新增${def.label}`) : t(`Edit ${def.one}`, `編輯${def.label}`);
+const rowTitle = String(initial[def.titleField] ?? idParam);
+const crumbTitle = def.titleEnField ? pick(lang, rowTitle, initial[def.titleEnField]) : localizeText(rowTitle, lang);
 const saved = Astro.url.searchParams.get('saved') === '1';
 const clientFields = def.fields.map((f) => ({ ...f }));
 ---
-<Admin title={heading} active={def.key} crumb={`${def.label} / ${isNew ? '新增' : String(initial[def.titleField] ?? idParam)}`}>
+<Admin title={heading} active={def.key} crumb={`${def.label} / ${isNew ? t('New', '新增') : crumbTitle}`}>
   <div class="page-h">
     <div><h1>{heading}</h1>{!isNew && <p class="mono">{def.table} #{idParam}</p>}</div>
     <div style="display:flex;gap:10px">
-      {productLink && <a class="btn ghost" href={productLink}>查看此頁產品</a>}
-      <a class="btn ghost" href={`/admin/${def.key}`}>← 返回列表</a>
+      {productLink && <a class="btn ghost" href={productLink}>{t('View products on this page', '查看此頁產品')}</a>}
+      <a class="btn ghost" href={`/admin/${def.key}`}>← {t('Back to list', '返回列表')}</a>
     </div>
   </div>
-  {saved && <div class="flash ok">已儲存</div>}
+  {saved && <div class="flash ok">{t('Saved', '已儲存')}</div>}
   <ResourceForm
     client:load
+    lang={lang}
     resource={def.key}
-    label={def.label}
+    label={def.one}
     fields={clientFields}
     options={options}
     initial={initial}

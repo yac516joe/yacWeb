@@ -1,4 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
+import { makeT, type Lang } from '../../lib/i18n';
 
 export async function api<T = any>(method: string, url: string, body?: unknown): Promise<{ ok: boolean; status: number; data: T }> {
   const res = await fetch(url, {
@@ -19,7 +20,8 @@ export async function api<T = any>(method: string, url: string, body?: unknown):
   return { ok: res.ok, status: res.status, data };
 }
 
-export function ImageField({ value, onChange, id }: { value: string; onChange: (v: string) => void; id?: string }) {
+export function ImageField({ value, onChange, id, lang }: { value: string; onChange: (v: string) => void; id?: string; lang: Lang }) {
+  const t = makeT(lang);
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -33,25 +35,25 @@ export function ImageField({ value, onChange, id }: { value: string; onChange: (
       const res = await fetch('/api/admin/media', { method: 'POST', body: fd, credentials: 'same-origin' });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok) onChange(data.url);
-      else setMsg(data.error ?? '上傳失敗');
+      else setMsg(data.error ?? t('Upload failed', '上傳失敗'));
     } catch {
-      setMsg('上傳失敗');
+      setMsg(t('Upload failed', '上傳失敗'));
     }
     setBusy(false);
   }
 
   return (
     <div class="img-fld">
-      <div class="prev">{value ? <img src={value} alt="" /> : <span>無圖</span>}</div>
+      <div class="prev">{value ? <img src={value} alt="" /> : <span>{t('No image', '無圖')}</span>}</div>
       <div class="ctl">
-        <input id={id} type="text" value={value} placeholder="/images/cvj/new/AA-02.jpg 或上傳新圖" onInput={(e) => onChange((e.target as HTMLInputElement).value)} />
+        <input id={id} type="text" value={value} placeholder={t('/images/cvj/new/AA-02.jpg or upload a new image', '/images/cvj/new/AA-02.jpg 或上傳新圖')} onInput={(e) => onChange((e.target as HTMLInputElement).value)} />
         <div class="row">
           <button type="button" class="btn ghost sm" disabled={busy} onClick={() => file.current?.click()}>
-            {busy ? '上傳中…' : '上傳圖片'}
+            {busy ? t('Uploading…', '上傳中…') : t('Upload image', '上傳圖片')}
           </button>
           {value && (
             <button type="button" class="btn ghost sm" onClick={() => onChange('')}>
-              清除
+              {t('Clear', '清除')}
             </button>
           )}
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => {

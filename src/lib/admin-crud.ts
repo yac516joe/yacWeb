@@ -1,5 +1,6 @@
 import { all, first, audit } from './db';
 import type { ResourceDef, Values } from './admin-resources';
+import type { T } from './i18n';
 
 export const PAGE_SIZE = 50;
 
@@ -31,16 +32,16 @@ export function getRow(db: D1Database, def: ResourceDef, id: string | number) {
   return first<Record<string, any>>(db, `SELECT * FROM ${def.table} WHERE ${def.pk} = ?`, id);
 }
 
-function friendlyError(e: unknown): string {
+function friendlyError(e: unknown, t: T): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/UNIQUE constraint/i.test(msg)) return '代碼已存在，請改用其他代碼';
-  if (/FOREIGN KEY/i.test(msg)) return '關聯資料不存在或仍被使用';
-  return '資料庫錯誤';
+  if (/UNIQUE constraint/i.test(msg)) return t('This code is already in use. Please choose another.', '代碼已存在，請改用其他代碼');
+  if (/FOREIGN KEY/i.test(msg)) return t('Related record is missing or still in use', '關聯資料不存在或仍被使用');
+  return t('Database error', '資料庫錯誤');
 }
 
 export type MutResult = { ok: true; id: string | number } | { ok: false; status: number; error: string };
 
-export async function createRow(db: D1Database, def: ResourceDef, values: Values, actor: string, ip: string | null): Promise<MutResult> {
+export async function createRow(db: D1Database, def: ResourceDef, values: Values, actor: string, ip: string | null, t: T): Promise<MutResult> {
   const cols = Object.keys(values);
   try {
     const res = await db
@@ -51,13 +52,13 @@ export async function createRow(db: D1Database, def: ResourceDef, values: Values
     await audit(db, actor, 'CREATE', def.table, id, values, ip);
     return { ok: true, id };
   } catch (e) {
-    return { ok: false, status: 409, error: friendlyError(e) };
+    return { ok: false, status: 409, error: friendlyError(e, t) };
   }
 }
 
-export async function updateRow(db: D1Database, def: ResourceDef, id: string | number, values: Values, actor: string, ip: string | null): Promise<MutResult> {
+export async function updateRow(db: D1Database, def: ResourceDef, id: string | number, values: Values, actor: string, ip: string | null, t: T): Promise<MutResult> {
   const before = await getRow(db, def, id);
-  if (!before) return { ok: false, status: 404, error: '資料不存在' };
+  if (!before) return { ok: false, status: 404, error: t('Record not found', '資料不存在') };
   const cols = Object.keys(values);
   const sets = cols.map((c) => `${c} = ?`);
   if (def.updatedAt) sets.push("updated_at = datetime('now')");
@@ -67,7 +68,7 @@ export async function updateRow(db: D1Database, def: ResourceDef, id: string | n
       .bind(...cols.map((c) => values[c]), id)
       .run();
   } catch (e) {
-    return { ok: false, status: 409, error: friendlyError(e) };
+    return { ok: false, status: 409, error: friendlyError(e, t) };
   }
   const diff: Record<string, { from: unknown; to: unknown }> = {};
   for (const c of cols) if (String(before[c] ?? '') !== String(values[c] ?? '')) diff[c] = { from: String(before[c] ?? '').slice(0, 200), to: String(values[c] ?? '').slice(0, 200) };
@@ -75,13 +76,13 @@ export async function updateRow(db: D1Database, def: ResourceDef, id: string | n
   return { ok: true, id };
 }
 
-export async function deleteRow(db: D1Database, def: ResourceDef, id: string | number, actor: string, ip: string | null): Promise<MutResult> {
+export async function deleteRow(db: D1Database, def: ResourceDef, id: string | number, actor: string, ip: string | null, t: T): Promise<MutResult> {
   const before = await getRow(db, def, id);
-  if (!before) return { ok: false, status: 404, error: '資料不存在' };
+  if (!before) return { ok: false, status: 404, error: t('Record not found', '資料不存在') };
   try {
     await db.prepare(`DELETE FROM ${def.table} WHERE ${def.pk} = ?`).bind(id).run();
   } catch (e) {
-    return { ok: false, status: 409, error: friendlyError(e) };
+    return { ok: false, status: 409, error: friendlyError(e, t) };
   }
   await audit(db, actor, 'DELETE', def.table, id, before, ip);
   return { ok: true, id };

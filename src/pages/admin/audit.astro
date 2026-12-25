@@ -2,11 +2,13 @@
 import Admin from '../../layouts/Admin.astro';
 import { all, first, getDb } from '../../lib/db';
 import { cleanQuery } from '../../lib/sanitize';
+import { useI18n } from '../../lib/i18n';
 
 export const prerender = false;
 
 const PAGE = 50;
 const db = getDb(Astro.locals);
+const { t } = useI18n(Astro.locals);
 const q = cleanQuery(Astro.url.searchParams.get('q'), 80);
 const action = Astro.url.searchParams.get('action') ?? '';
 const want = Math.max(1, Number(Astro.url.searchParams.get('page') ?? 1) || 1);
@@ -40,35 +42,35 @@ const qs = (p: number) => {
 };
 const actions = ['CREATE', 'UPDATE', 'DELETE', 'IMPORT', 'LOGIN', 'LOGIN_FAIL'];
 ---
-<Admin title="操作紀錄" active="audit">
-  <div class="page-h"><div><h1>操作紀錄</h1><p>所有新增、修改、刪除、匯入與登入皆會留下紀錄（唯讀）</p></div></div>
+<Admin title={t('Audit log', '操作紀錄')} active="audit">
+  <div class="page-h"><div><h1>{t('Audit log', '操作紀錄')}</h1><p>{t('Every create, update, delete, import and sign-in is recorded here (read-only)', '所有新增、修改、刪除、匯入與登入皆會留下紀錄（唯讀）')}</p></div></div>
   <div class="card">
     <form class="toolbar" method="get">
-      <input name="q" value={q} placeholder="搜尋帳號、資料表、編號" />
+      <input name="q" value={q} placeholder={t('Search user, table or ID', '搜尋帳號、資料表、編號')} />
       <select name="action">
-        <option value="">全部動作</option>
+        <option value="">{t('All actions', '全部動作')}</option>
         {actions.map((a) => <option value={a} selected={a === action}>{a}</option>)}
       </select>
-      <button class="btn ghost" type="submit">篩選</button>
+      <button class="btn ghost" type="submit">{t('Filter', '篩選')}</button>
     </form>
     <div class="scroll-x">
       <table class="grid">
-        <thead><tr><th>時間 (UTC)</th><th>帳號</th><th>動作</th><th>對象</th><th>IP</th><th>內容</th></tr></thead>
+        <thead><tr><th>{t('Time (UTC)', '時間 (UTC)')}</th><th>{t('User', '帳號')}</th><th>{t('Action', '動作')}</th><th>{t('Target', '對象')}</th><th>IP</th><th>{t('Details', '內容')}</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr>
-              <td class="mono">{r.created_at}</td><td>{r.actor}</td><td><span class="pill off">{r.action}</span></td>
+              <td class="mono">{r.created_at}</td><td>{r.actor === '(空白)' ? t('(blank)', '(空白)') : r.actor}</td><td><span class="pill off">{r.action}</span></td>
               <td class="mono">{r.target_table}{r.target_id ? ` #${r.target_id}` : ''}</td><td class="mono">{r.ip_address ?? ''}</td>
               <td>{r.diff_json && <pre class="diff">{r.diff_json}</pre>}</td>
             </tr>
           ))}
-          {!rows.length && <tr><td colspan="6" class="empty">沒有符合的紀錄</td></tr>}
+          {!rows.length && <tr><td colspan="6" class="empty">{t('No matching records', '沒有符合的紀錄')}</td></tr>}
         </tbody>
       </table>
     </div>
     <div class="pager">
-      <span>共 {total.toLocaleString()} 筆 · 第 {page}/{pages} 頁</span>
-      <span><a class={page <= 1 ? 'dis' : ''} href={qs(page - 1)}>上一頁</a><a class={page >= pages ? 'dis' : ''} href={qs(page + 1)}>下一頁</a></span>
+      <span>{t(`${total.toLocaleString()} records · Page ${page}/${pages}`, `共 ${total.toLocaleString()} 筆 · 第 ${page}/${pages} 頁`)}</span>
+      <span><a class={page <= 1 ? 'dis' : ''} href={qs(page - 1)}>{t('Previous', '上一頁')}</a><a class={page >= pages ? 'dis' : ''} href={qs(page + 1)}>{t('Next', '下一頁')}</a></span>
     </div>
   </div>
 </Admin>

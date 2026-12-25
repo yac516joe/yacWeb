@@ -1,5 +1,7 @@
 ---
 import '../styles/admin.css';
+import LangSwitch from '../components/LangSwitch.astro';
+import { htmlLang, useI18n } from '../lib/i18n';
 
 interface Props {
   title: string;
@@ -9,43 +11,44 @@ interface Props {
 const { title, active = '', crumb = '' } = Astro.props;
 const admin = Astro.locals.admin;
 const via = admin?.via;
+const { lang, t } = useI18n(Astro.locals);
 
 const nav: { group: string; items: { key: string; label: string; href: string }[] }[] = [
-  { group: '總覽', items: [{ key: 'dashboard', label: '儀表板', href: '/admin' }] },
+  { group: t('Overview', '總覽'), items: [{ key: 'dashboard', label: t('Dashboard', '儀表板'), href: '/admin' }] },
   {
-    group: '型錄',
+    group: t('Catalog', '型錄'),
     items: [
-      { key: 'products', label: '產品', href: '/admin/products' },
-      { key: 'catalog-pages', label: '型錄頁', href: '/admin/catalog-pages' },
-      { key: 'categories', label: '產品線', href: '/admin/categories' },
-      { key: 'brands', label: '車廠', href: '/admin/brands' },
-      { key: 'import', label: 'CSV 匯入匯出', href: '/admin/import' },
+      { key: 'products', label: t('Products', '產品'), href: '/admin/products' },
+      { key: 'catalog-pages', label: t('Catalog pages', '型錄頁'), href: '/admin/catalog-pages' },
+      { key: 'categories', label: t('Product lines', '產品線'), href: '/admin/categories' },
+      { key: 'brands', label: t('Car makes', '車廠'), href: '/admin/brands' },
+      { key: 'import', label: t('CSV import / export', 'CSV 匯入匯出'), href: '/admin/import' },
     ],
   },
   {
-    group: '內容',
+    group: t('Content', '內容'),
     items: [
-      { key: 'news', label: '最新產品／消息', href: '/admin/news' },
-      { key: 'site-pages', label: '站內頁面', href: '/admin/site-pages' },
-      { key: 'media', label: '圖片庫', href: '/admin/media' },
+      { key: 'news', label: t('News', '最新產品／消息'), href: '/admin/news' },
+      { key: 'site-pages', label: t('Site pages', '站內頁面'), href: '/admin/site-pages' },
+      { key: 'media', label: t('Media library', '圖片庫'), href: '/admin/media' },
     ],
   },
   {
-    group: '系統',
+    group: t('System', '系統'),
     items: [
-      { key: 'inquiries', label: '詢價單', href: '/admin/inquiries' },
-      { key: 'audit', label: '操作紀錄', href: '/admin/audit' },
+      { key: 'inquiries', label: t('Inquiries', '詢價單'), href: '/admin/inquiries' },
+      { key: 'audit', label: t('Audit log', '操作紀錄'), href: '/admin/audit' },
     ],
   },
 ];
 ---
 <!doctype html>
-<html lang="zh-Hant">
+<html lang={htmlLang(lang)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>{title} | YAC 後台</title>
+    <title>{title} | {t('YAC Admin', 'YAC 後台')}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script is:inline>
       try { if (localStorage.getItem('yac-admin-theme') === 'b') document.documentElement.setAttribute('data-admin-theme', 'b'); } catch (e) {}
@@ -56,7 +59,7 @@ const nav: { group: string; items: { key: string; label: string; href: string }[
       <aside class="side" id="side">
         <div class="side-brand">
           <div class="mark">YAC</div>
-          <div><b>華佑科技</b><span>ADMIN CONSOLE</span></div>
+          <div><b>{t('YAC C.V. Joint', '華佑科技')}</b><span>ADMIN CONSOLE</span></div>
         </div>
         <nav>
           {nav.map((g) => (
@@ -68,22 +71,23 @@ const nav: { group: string; items: { key: string; label: string; href: string }[
         </nav>
         <div class="side-foot">
           <b>{admin?.username}</b>
-          {via === 'cf_access' ? 'Cloudflare Access' : '帳號密碼登入'}
+          {via === 'cf_access' ? 'Cloudflare Access' : t('Password sign-in', '帳號密碼登入')}
           {via === 'session' && (
-            <form method="post" action="/api/admin/logout"><button class="btn ghost sm" type="submit">登出</button></form>
+            <form method="post" action="/api/admin/logout"><button class="btn ghost sm" type="submit">{t('Sign out', '登出')}</button></form>
           )}
         </div>
       </aside>
       <div class="main">
         <header class="top">
           <div style="display:flex;gap:12px;align-items:center">
-            <button class="menu-btn" type="button" id="menu">選單</button>
-            <a class="top-brand" href="/admin"><span class="mark">YAC</span><b>華佑科技 後台</b></a>
-            <div class="crumbs">後台 / <b>{crumb || title}</b></div>
+            <button class="menu-btn" type="button" id="menu">{t('Menu', '選單')}</button>
+            <a class="top-brand" href="/admin"><span class="mark">YAC</span><b>{t('YAC Admin', '華佑科技 後台')}</b></a>
+            <div class="crumbs">{t('Admin', '後台')} / <b>{crumb || title}</b></div>
           </div>
-          <div style="display:flex;gap:16px;align-items:center">
-            <button class="theme-btn" type="button" id="theme" title="切換後台版面">切換版面：A / B</button>
-            <a class="view" href="/" target="_blank" rel="noopener">查看網站 ↗</a>
+          <div class="top-actions">
+            <LangSwitch />
+            <button class="theme-btn" type="button" id="theme" title={t('Switch admin layout', '切換後台版面')}>{t('Layout: A / B', '切換版面：A / B')}</button>
+            <a class="view" href="/" target="_blank" rel="noopener">{t('View site', '查看網站')} ↗</a>
           </div>
         </header>
         <div class="content"><slot /></div>

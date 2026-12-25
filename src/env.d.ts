@@ -20,6 +20,7 @@ interface Env {
 
 declare namespace App {
   interface Locals extends Runtime {
+    lang?: import('./lib/i18n').Lang;
     admin?: { username: string; via: 'session' | 'cf_access' };
   }
 }
